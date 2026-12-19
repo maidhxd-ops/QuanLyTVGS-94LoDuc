@@ -2444,41 +2444,61 @@ Mỗi hạng mục / đầu việc phải là 1 phần tử riêng với mốc n
 - "status": một trong 4 giá trị: "Đúng tiến độ", "Nguy cơ chậm", "Chậm tiến độ", "Hoàn thành"
 - "note": ghi chú ngắn nếu có (hoặc "Trích xuất bởi AI Gemini từ ${file.name}")`;
 
-    const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+    let models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.0-flash', 'gemini-2.5-flash'];
     let data = null;
     let lastError = '';
 
-    for (const modelName of models) {
-      statusEl.style.color = '#2563eb';
-      statusEl.textContent = `✨ Đang bóc tách tiến độ bằng AI (${modelName})...`;
-      const resp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{
-              parts: [
-                { text: promptText },
-                { inline_data: { mime_type: mimeType, data: base64Data } }
-              ]
-            }],
-            generationConfig: {
-              temperature: 0.1,
-              responseMimeType: 'application/json'
-            }
-          })
-        }
-      );
-      const json = await resp.json();
-      if (resp.ok) {
-        data = json;
-        break;
+    // Nếu cần, tự động dò danh sách model khả dụng từ API Key
+    const tryModels = async (modelList) => {
+      for (const modelName of modelList) {
+        statusEl.style.color = '#2563eb';
+        statusEl.textContent = `✨ Đang bóc tách tiến độ bằng AI (${modelName})...`;
+        const resp = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{
+                parts: [
+                  { text: promptText },
+                  { inline_data: { mime_type: mimeType, data: base64Data } }
+                ]
+              }],
+              generationConfig: {
+                temperature: 0.1,
+                responseMimeType: 'application/json'
+              }
+            })
+          }
+        );
+        const json = await resp.json();
+        if (resp.ok) return json;
+        lastError = (json && json.error && json.error.message) || `HTTP ${resp.status}`;
+        if (resp.status === 400 && /API key/i.test(lastError)) return null;
+        if (resp.status === 401 || resp.status === 403) return null;
       }
-      lastError = (json && json.error && json.error.message) || `HTTP ${resp.status}`;
-      // Nếu lỗi API Key không hợp lệ thì dừng ngay
-      if (resp.status === 400 && /API key/i.test(lastError)) break;
-      if (resp.status === 401 || resp.status === 403) break;
+      return null;
+    };
+
+    data = await tryModels(models);
+
+    if (!data && !/API key/i.test(lastError)) {
+      try {
+        const listResp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+        const listJson = await listResp.json();
+        const available = (listJson.models || [])
+          .filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /gemini/i.test(m.name))
+          .map(m => m.name.replace(/^models\//, ''))
+          .filter(name => !models.includes(name));
+        const preferred = [
+          ...available.filter(n => /flash/i.test(n)),
+          ...available.filter(n => !/flash/i.test(n))
+        ].slice(0, 4);
+        if (preferred.length > 0) {
+          data = await tryModels(preferred);
+        }
+      } catch (e) {}
     }
 
     if (!data) {
