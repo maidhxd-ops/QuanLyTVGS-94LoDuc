@@ -560,19 +560,31 @@ function renderDiaryView() {
               </div>
             ` : ''}
 
-            ${d.image ? `
-              <div style="margin-top:8px;">
-                <img src="${d.image}" alt="Ảnh hiện trường" class="attached-img" style="cursor:zoom-in;" onclick="openAttachmentViewer('diary', '${d.id}')" title="Bấm để xem ảnh kích thước lớn" />
-                <div style="margin-top:4px;">
-                  <button class="btn btn-xs btn-outline" onclick="openAttachmentViewer('diary', '${d.id}')">🔍 Xem ảnh phóng to / Tải ảnh</button>
-                </div>
-              </div>
-            ` : ''}
-            ${d.attachmentData ? `
-              <div style="margin-top:8px;">
-                <button class="btn btn-xs btn-outline" onclick="openAttachmentViewer('diary_file', '${d.id}')">📎 Xem / Tải file: ${escapeHtml(d.attachmentName || 'Tài liệu đính kèm')}</button>
-              </div>
-            ` : ''}
+            ${(() => {
+              const atts = getDiaryAttachments(d);
+              if (atts.length === 0) return '';
+              const imgItems = atts.map((a, idx) => ({ ...a, idx })).filter(a => a.isImage);
+              const fileItems = atts.map((a, idx) => ({ ...a, idx })).filter(a => !a.isImage);
+              return `
+                ${imgItems.length > 0 ? `
+                  <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;">
+                    ${imgItems.map(a => `
+                      <div style="display:flex;flex-direction:column;gap:4px;">
+                        <img src="${a.data}" alt="${escapeHtml(a.name)}" class="attached-img" style="cursor:zoom-in;margin-top:0;" onclick="openAttachmentViewer('diary_att', '${d.id}', ${a.idx})" title="Bấm để xem phóng to: ${escapeHtml(a.name)}" />
+                        <button class="btn btn-xs btn-outline" style="font-size:11px;" onclick="openAttachmentViewer('diary_att', '${d.id}', ${a.idx})">🔍 ${escapeHtml(a.name.length > 22 ? a.name.slice(0, 20) + '…' : a.name)}</button>
+                      </div>
+                    `).join('')}
+                  </div>
+                ` : ''}
+                ${fileItems.length > 0 ? `
+                  <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;">
+                    ${fileItems.map(a => `
+                      <button class="btn btn-xs btn-outline" onclick="openAttachmentViewer('diary_att', '${d.id}', ${a.idx})">📎 Xem / Tải: ${escapeHtml(a.name)}</button>
+                    `).join('')}
+                  </div>
+                ` : ''}
+              `;
+            })()}
             <div class="item-actions">
               <span style="font-size:12px;color:#94a3b8;">Lưu trữ nội bộ đoàn TVGS</span>
               <div style="display:flex;gap:8px;">
@@ -595,12 +607,61 @@ function toggleDiaryMetaBox() {
   btn.textContent = isHidden ? '▲ Thu gọn thông tin chung' : '⚙ Thông tin chung (Kết cấu • Nhà thầu Delta • Cọc & Tường vây) ▾';
 }
 
+function getDiaryAttachments(d) {
+  if (!d) return [];
+  const list = Array.isArray(d.attachments) ? d.attachments.filter(a => a && a.data).map(a => ({ ...a })) : [];
+  if (d.image && !list.some(a => a.data === d.image)) {
+    list.unshift({
+      id: 'legacy_img',
+      name: d.attachmentName || `Anh_NhatKy_${d.id || 'TVGS'}.jpg`,
+      data: d.image,
+      isImage: true
+    });
+  }
+  if (d.attachmentData && !list.some(a => a.data === d.attachmentData)) {
+    list.push({
+      id: 'legacy_file',
+      name: d.attachmentName || `File_NhatKy_${d.id || 'TVGS'}`,
+      data: d.attachmentData,
+      isImage: String(d.attachmentData).startsWith('data:image/')
+    });
+  }
+  return list;
+}
+
+function renderEditingDiaryAttachmentsHtml() {
+  const list = window._editingDiaryAttachments || [];
+  if (list.length === 0) return '';
+  return `
+    <div style="margin-bottom:8px;padding:8px 10px;background:#f8fafc;border:1px solid var(--border);border-radius:8px;">
+      <div style="font-size:12px;font-weight:700;color:#334155;margin-bottom:6px;">File / ảnh đã đính kèm (${list.length}) — mặc định sẽ giữ nguyên:</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+        ${list.map((a, idx) => `
+          <div style="display:inline-flex;align-items:center;gap:6px;background:#ffffff;border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:12px;">
+            ${a.isImage ? `<img src="${a.data}" alt="" style="width:24px;height:24px;object-fit:cover;border-radius:4px;" />` : '<span>📎</span>'}
+            <span style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(a.name)}">${escapeHtml(a.name)}</span>
+            <button type="button" style="border:none;background:none;color:#dc2626;cursor:pointer;font-weight:700;padding:0 2px;" onclick="removeEditingDiaryAttachment(${idx})" title="Gỡ file này">✕</button>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function removeEditingDiaryAttachment(idx) {
+  if (!Array.isArray(window._editingDiaryAttachments)) return;
+  window._editingDiaryAttachments.splice(idx, 1);
+  const el = document.getElementById('diaryExistingAttachmentsList');
+  if (el) el.innerHTML = renderEditingDiaryAttachmentsHtml();
+}
+
 function openDiaryModal(editId) {
   if (!hasPermission('create_diary')) {
     showToast('Vai trò Thư ký chỉ xem nhật ký, không có quyền tạo/sửa nhật ký hiện trường.');
     return;
   }
   const existing = editId ? (appData.diaries || []).find(d => d.id === editId) : null;
+  window._editingDiaryAttachments = existing ? getDiaryAttachments(existing) : [];
   const rec = (existing && existing.recommendations) || {};
   const dDate = (existing && existing.date) || todayISO();
   const dDisc = (existing && existing.discipline) || 'Kết cấu';
@@ -679,9 +740,9 @@ function openDiaryModal(editId) {
         </div>
 
         <div class="form-group full">
-          <label class="form-label">Đính kèm ảnh hiện trường hoặc file (Ảnh, PDF, Word, Excel — tùy chọn)</label>
-          <input class="input" type="file" id="diaryImageInput" accept="image/*,.pdf,.doc,.docx,.xlsx,.xls" />
-          ${existing && (existing.image || existing.attachmentName) ? `<small style="color:#64748b;">Đang giữ file/ảnh cũ (${escapeHtml(existing.attachmentName || 'ảnh hiện trường')}). Chọn file mới nếu muốn thay thế.</small>` : ''}
+          <label class="form-label">Đính kèm thêm ảnh hiện trường hoặc file (giữ nguyên các file cũ, chọn được nhiều file)</label>
+          <div id="diaryExistingAttachmentsList">${renderEditingDiaryAttachmentsHtml()}</div>
+          <input class="input" type="file" id="diaryImageInput" accept="image/*,.pdf,.doc,.docx,.xlsx,.xls" multiple />
         </div>
       </div>
       <div class="form-actions" style="justify-content:space-between;">
@@ -702,8 +763,12 @@ function submitDiaryForm(e, editId) {
   const fd = new FormData(e.target);
   const fileInput = document.getElementById('diaryImageInput');
   const existing = editId ? (appData.diaries || []).find(d => d.id === editId) : null;
+  const keptAttachments = Array.isArray(window._editingDiaryAttachments)
+    ? window._editingDiaryAttachments.slice()
+    : (existing ? getDiaryAttachments(existing) : []);
 
-  const saveRecord = (imgData, fileData, fileName, hasNewFile) => {
+  const saveRecord = (newAttachments) => {
+    const finalAttachments = keptAttachments.concat(newAttachments || []);
     const dateVal = fd.get('date') || todayISO();
     const updatedFields = {
       date: dateVal,
@@ -723,16 +788,17 @@ function submitDiaryForm(e, editId) {
         materials: fd.get('recMaterials'),
         equipment: fd.get('recEquipment')
       },
-      image: hasNewFile ? (imgData || '') : (existing ? existing.image || '' : ''),
-      attachmentName: hasNewFile ? (fileName || '') : (existing ? existing.attachmentName || '' : ''),
-      attachmentData: hasNewFile ? (fileData || '') : (existing ? existing.attachmentData || '' : '')
+      attachments: finalAttachments,
+      image: '',
+      attachmentName: '',
+      attachmentData: ''
     };
 
     if (existing) {
       Object.assign(existing, updatedFields);
       saveAppData(appData);
       closeModal();
-      showToast(`Đã cập nhật nhật ký ${existing.id}!`);
+      showToast(`Đã cập nhật nhật ký ${existing.id} (giữ nguyên ${keptAttachments.length} file cũ${newAttachments.length ? `, thêm ${newAttachments.length} file mới` : ''})!`);
       renderCurrentView();
     } else {
       const newItem = {
@@ -743,19 +809,28 @@ function submitDiaryForm(e, editId) {
       appData.diaries.unshift(newItem);
       saveAppData(appData);
       closeModal();
-      showToast('Đã lưu nhật ký giám sát ca trực!');
+      showToast('Đã lưu nhật ký giám sát!');
       renderCurrentView();
     }
   };
 
-  if (fileInput && fileInput.files && fileInput.files[0]) {
-    const f = fileInput.files[0];
-    readAttachmentFile(f, (dataUrl, isImg) => {
-      if (isImg) saveRecord(dataUrl, '', f.name, true);
-      else saveRecord('', dataUrl, f.name, true);
+  const selectedFiles = fileInput && fileInput.files ? Array.from(fileInput.files) : [];
+  if (selectedFiles.length > 0) {
+    Promise.all(selectedFiles.map((f, idx) => new Promise((resolve) => {
+      readAttachmentFile(f, (dataUrl, isImg) => {
+        if (!dataUrl) { resolve(null); return; }
+        resolve({
+          id: `att_${Date.now()}_${idx}`,
+          name: f.name,
+          data: dataUrl,
+          isImage: !!isImg
+        });
+      });
+    }))).then((results) => {
+      saveRecord(results.filter(Boolean));
     });
   } else {
-    saveRecord('', '', '', false);
+    saveRecord([]);
   }
 }
 
@@ -806,10 +881,17 @@ function downloadDataUrl(dataUrl, filename) {
   a.remove();
 }
 
-function openAttachmentViewer(kind, id) {
+function openAttachmentViewer(kind, id, attIndex) {
   let dataUrl = '';
   let fileName = 'Tài liệu đính kèm';
-  if (kind === 'diary') {
+  if (kind === 'diary_att') {
+    const d = (appData.diaries || []).find(x => x.id === id);
+    const atts = getDiaryAttachments(d);
+    const att = atts[Number(attIndex) || 0];
+    if (!att || !att.data) return;
+    dataUrl = att.data;
+    fileName = att.name || `Tep_NhatKy_${d.id}`;
+  } else if (kind === 'diary') {
     const d = (appData.diaries || []).find(x => x.id === id);
     if (!d || !d.image) return;
     dataUrl = d.image;
