@@ -102,12 +102,25 @@ function initFirebaseSync(onRemoteUpdate) {
       firebase.initializeApp(FIREBASE_CONFIG);
     }
     const db = firebase.firestore();
+    try {
+      db.settings({ experimentalAutoDetectLongPolling: true });
+    } catch (e) {}
+
     firestoreDocRef = db.collection('tvgs_projects').doc('du_an_94_lo_duc');
 
     updateCloudBadge('syncing', '🟡 Đang kết nối đám mây...');
 
+    let settled = false;
+    const connectTimer = setTimeout(() => {
+      if (!settled) {
+        updateCloudBadge('offline', '🔴 Chưa bật Firestore (Xem hướng dẫn)');
+      }
+    }, 8000);
+
     firestoreDocRef.onSnapshot(
       (doc) => {
+        settled = true;
+        clearTimeout(connectTimer);
         if (doc.exists && doc.data() && doc.data().payload) {
           const remoteData = doc.data().payload;
           isApplyingCloudUpdate = true;
@@ -133,8 +146,10 @@ function initFirebaseSync(onRemoteUpdate) {
         }
       },
       (err) => {
+        settled = true;
+        clearTimeout(connectTimer);
         console.warn('Lỗi lắng nghe Firestore:', err);
-        updateCloudBadge('offline', '🔴 Chưa bật Firestore / Offline');
+        updateCloudBadge('offline', '🔴 Chưa bật Firestore / Lỗi quyền');
       }
     );
   } catch (e) {

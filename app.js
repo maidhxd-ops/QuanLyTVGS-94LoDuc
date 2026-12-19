@@ -1,7 +1,9 @@
 // Logic ứng dụng Quản lý Nội bộ Đoàn TVGS - Dự án 94 Lò Đúc
 
 let appData = loadAppData();
-let currentView = 'dashboard';
+const VALID_VIEWS = ['dashboard', 'diary', 'staff', 'docs'];
+let savedView = localStorage.getItem('tvgs_94loduc_view');
+let currentView = VALID_VIEWS.includes(savedView) ? savedView : 'dashboard';
 let currentRoleKey = localStorage.getItem('tvgs_94loduc_role') || 'truong_doan';
 
 // Trạng thái bộ lọc từng màn hình
@@ -114,11 +116,12 @@ function updateBadges() {
 }
 
 function switchView(viewName) {
-  currentView = viewName;
+  currentView = VALID_VIEWS.includes(viewName) ? viewName : 'dashboard';
+  localStorage.setItem('tvgs_94loduc_view', currentView);
   document.querySelectorAll('.nav-item').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.view === viewName);
+    btn.classList.toggle('active', btn.dataset.view === currentView);
   });
-  const meta = VIEW_META[viewName] || VIEW_META.dashboard;
+  const meta = VIEW_META[currentView] || VIEW_META.dashboard;
   document.getElementById('pageTitle').textContent = meta.title;
   document.getElementById('pageSubtitle').textContent = meta.sub;
   toggleSidebar(false);
@@ -2089,7 +2092,31 @@ function initApp() {
   });
 
   renderRoleCard();
-  renderCurrentView();
+  switchView(currentView);
+
+  // Cho phép bấm vào badge đám mây để xem hướng dẫn bật Firestore nếu chưa kết nối
+  const cloudBadge = document.getElementById('cloudSyncBadge');
+  if (cloudBadge) {
+    cloudBadge.style.cursor = 'pointer';
+    cloudBadge.addEventListener('click', () => {
+      openModal('Trạng thái đồng bộ đám mây Firebase', `
+        <div style="font-size:13.5px;line-height:1.6;color:#334155;">
+          <p style="margin-bottom:10px;">Dự án Firebase đang kết nối: <strong>web-94-lo-duc</strong>.</p>
+          <p style="margin-bottom:8px;">Nếu trạng thái hiện <strong>🔴 Chưa bật Firestore</strong> hoặc treo ở <strong>🟡 Đang kết nối</strong>, bạn cần bật Firestore trong Firebase Console (chỉ làm 1 lần duy nhất):</p>
+          <ol style="padding-left:20px;margin-bottom:12px;">
+            <li>Mở <strong>console.firebase.google.com</strong> → chọn dự án <strong>web-94-lo-duc</strong>.</li>
+            <li>Menu bên trái bấm <strong>Build</strong> → <strong>Firestore Database</strong>.</li>
+            <li>Bấm nút <strong>Create database</strong> → chọn khu vực <strong>asia-southeast1 (Singapore)</strong> → <strong>Next</strong>.</li>
+            <li>Chọn <strong>Start in test mode</strong> → bấm <strong>Create</strong>.</li>
+          </ol>
+          <p style="font-size:12.5px;color:#059669;">Sau khi tạo xong, nhấn F5 là trạng thái sẽ tự chuyển sang <strong>🟢 Đám mây: Đã đồng bộ</strong>.</p>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-primary" onclick="closeModal()">Đã hiểu</button>
+        </div>
+      `);
+    });
+  }
 
   // Kết nối đồng bộ dữ liệu thời gian thực với Firebase Firestore
   if (typeof initFirebaseSync === 'function') {
