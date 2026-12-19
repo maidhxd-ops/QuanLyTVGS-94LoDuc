@@ -1561,7 +1561,10 @@ function renderDocsView() {
                         <span style="color:#64748b;"> (${escapeHtml(r.author)})</span>:
                         ${escapeHtml(r.content)}
                       </div>
-                      ${hasPermission('manage_docs') || (loggedInUser && loggedInUser.name === r.author) ? `<button class="btn btn-xs btn-danger-outline no-print" style="padding:2px 6px;font-size:10.5px;flex-shrink:0;" onclick="deleteGeneralRec('${r.id}')">Xóa</button>` : ''}
+                      <div style="display:flex;gap:4px;flex-shrink:0;" class="no-print">
+                        <button class="btn btn-xs btn-outline" style="padding:2px 7px;font-size:10.5px;" onclick="openGeneralRecModal('${r.id}')">Sửa</button>
+                        ${hasPermission('manage_docs') || (loggedInUser && loggedInUser.name === r.author) ? `<button class="btn btn-xs btn-danger-outline" style="padding:2px 6px;font-size:10.5px;" onclick="deleteGeneralRec('${r.id}')">Xóa</button>` : ''}
+                      </div>
                     </div>
                   `).join('')}
                 </div>`
@@ -1629,52 +1632,67 @@ function renderDocsView() {
   `;
 }
 
-function openGeneralRecModal() {
-  openModal('Thêm kiến nghị chung của thành viên trong đoàn', `
-    <form onsubmit="submitGeneralRecForm(event)">
+function openGeneralRecModal(editId) {
+  const existing = editId ? (appData.generalRecommendations || []).find(r => r.id === editId) : null;
+  const rDate = (existing && existing.date) || todayISO();
+  const rTopic = (existing && existing.topic) || 'Chung';
+
+  openModal(existing ? 'Sửa kiến nghị chung' : 'Thêm kiến nghị chung của thành viên trong đoàn', `
+    <form onsubmit="submitGeneralRecForm(event, '${existing ? existing.id : ''}')">
       <div class="form-grid">
         <div class="form-group">
           <label class="form-label">Ngày kiến nghị</label>
-          <input class="input" type="date" name="date" value="${todayISO()}" required />
+          <input class="input" type="date" name="date" value="${escapeHtml(rDate)}" required />
         </div>
         <div class="form-group">
           <label class="form-label">Chủ đề (tùy chọn)</label>
           <select class="select" name="topic">
-            <option value="Chung">Kiến nghị chung</option>
-            <option value="Tiến độ & Phối hợp">Tiến độ & Phối hợp</option>
-            <option value="Kỹ thuật & Hồ sơ">Kỹ thuật & Hồ sơ</option>
-            <option value="An toàn & Vệ sinh">An toàn & Vệ sinh</option>
-            <option value="Nội bộ đoàn TVGS">Nội bộ đoàn TVGS</option>
+            <option value="Chung" ${rTopic === 'Chung' ? 'selected' : ''}>Kiến nghị chung</option>
+            <option value="Tiến độ & Phối hợp" ${rTopic === 'Tiến độ & Phối hợp' ? 'selected' : ''}>Tiến độ & Phối hợp</option>
+            <option value="Kỹ thuật & Hồ sơ" ${rTopic === 'Kỹ thuật & Hồ sơ' ? 'selected' : ''}>Kỹ thuật & Hồ sơ</option>
+            <option value="An toàn & Vệ sinh" ${rTopic === 'An toàn & Vệ sinh' ? 'selected' : ''}>An toàn & Vệ sinh</option>
+            <option value="Nội bộ đoàn TVGS" ${rTopic === 'Nội bộ đoàn TVGS' ? 'selected' : ''}>Nội bộ đoàn TVGS</option>
           </select>
         </div>
         <div class="form-group full">
           <label class="form-label">Nội dung kiến nghị</label>
-          <textarea class="textarea" style="min-height:95px;" name="content" placeholder="Nhập nội dung kiến nghị gửi Trưởng đoàn / Chủ đầu tư / Nhà thầu Delta..." required></textarea>
+          <textarea class="textarea" style="min-height:95px;" name="content" placeholder="Nhập nội dung kiến nghị gửi Trưởng đoàn / Chủ đầu tư / Nhà thầu Delta..." required>${escapeHtml(existing ? existing.content : '')}</textarea>
         </div>
       </div>
       <div class="form-actions">
         <button type="button" class="btn btn-outline" onclick="closeModal()">Hủy</button>
-        <button type="submit" class="btn btn-accent">Lưu kiến nghị chung</button>
+        <button type="submit" class="btn btn-accent">${existing ? 'Lưu thay đổi' : 'Lưu kiến nghị chung'}</button>
       </div>
     </form>
   `);
 }
 
-function submitGeneralRecForm(e) {
+function submitGeneralRecForm(e, editId) {
   e.preventDefault();
   const fd = new FormData(e.target);
   if (!appData.generalRecommendations) appData.generalRecommendations = [];
-  appData.generalRecommendations.unshift({
-    id: `KNC-${Date.now().toString().slice(-6)}`,
-    date: fd.get('date') || todayISO(),
-    topic: fd.get('topic') || 'Chung',
-    content: (fd.get('content') || '').trim(),
-    author: getCurrentRole().name
-  });
-  saveAppData(appData);
-  closeModal();
-  showToast('Đã lưu kiến nghị chung vào Báo cáo.');
-  renderCurrentView();
+  const existing = editId ? appData.generalRecommendations.find(r => r.id === editId) : null;
+  if (existing) {
+    existing.date = fd.get('date') || todayISO();
+    existing.topic = fd.get('topic') || 'Chung';
+    existing.content = (fd.get('content') || '').trim();
+    saveAppData(appData);
+    closeModal();
+    showToast('Đã cập nhật kiến nghị chung.');
+    renderCurrentView();
+  } else {
+    appData.generalRecommendations.unshift({
+      id: `KNC-${Date.now().toString().slice(-6)}`,
+      date: fd.get('date') || todayISO(),
+      topic: fd.get('topic') || 'Chung',
+      content: (fd.get('content') || '').trim(),
+      author: getCurrentRole().name
+    });
+    saveAppData(appData);
+    closeModal();
+    showToast('Đã lưu kiến nghị chung vào Báo cáo.');
+    renderCurrentView();
+  }
 }
 
 function deleteGeneralRec(id) {
