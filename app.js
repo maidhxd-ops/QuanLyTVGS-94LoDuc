@@ -26,7 +26,7 @@ const VIEW_META = {
   ncr: { title: 'Tồn tại & Lỗi thi công (NCR)', sub: 'Theo dõi biên bản hiện trường, hạn khắc phục và trạng thái đóng lỗi' },
   qa: { title: 'Hồ sơ & Nghiệm thu (QA/QC)', sub: 'Quản lý phiếu nghiệm thu (RFI), trình duyệt vật liệu & bản vẽ shopdrawing' },
   staff: { title: 'Nhân sự & Phân công nội bộ', sub: 'Danh sách kỹ sư TVGS, vùng phụ trách và chấm công trực ca hôm nay' },
-  docs: { title: 'Công văn & Báo cáo tổng hợp', sub: 'Tổng hợp khối lượng lũy kế, kiến nghị nhật ký và công văn đi/đến' }
+  docs: { title: 'Báo cáo', sub: 'Tổng hợp khối lượng lũy kế, kiến nghị nhật ký và công văn đi/đến' }
 };
 
 // Utilities
