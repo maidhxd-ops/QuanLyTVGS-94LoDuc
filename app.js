@@ -507,6 +507,7 @@ function renderDiaryView() {
                   </div>
                   <div class="rec-item">
                     <strong>2. Về công nhân</strong>
+                    ${(d.workers || d.workersRequired) ? `<div style="font-size:12px;font-weight:700;margin-bottom:3px;color:${(d.workersRequired && d.workers < d.workersRequired) ? '#dc2626' : '#059669'};">Quân số: ${d.workers || 0} / ${d.workersRequired || 0} người (Thực tế / Yêu cầu)</div>` : ''}
                     ${escapeHtml(rec.workers || 'Không có kiến nghị')}
                   </div>
                   <div class="rec-item">
@@ -621,6 +622,14 @@ function openDiaryModal() {
           <label class="form-label">Kiến nghị về kỹ thuật nhà thầu</label>
           <textarea class="textarea" style="min-height:56px;" name="recTechnical" placeholder="Tuân thủ bản vẽ, biện pháp thi công, nghiệm thu, chất lượng..."></textarea>
         </div>
+        <div class="form-group">
+          <label class="form-label">Số công nhân thực tế</label>
+          <input class="input" type="number" min="0" name="workersActual" placeholder="VD: 35" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Số công nhân yêu cầu</label>
+          <input class="input" type="number" min="0" name="workersRequired" placeholder="VD: 50" />
+        </div>
         <div class="form-group full">
           <label class="form-label">Kiến nghị về công nhân</label>
           <textarea class="textarea" style="min-height:56px;" name="recWorkers" placeholder="Quân số, tay nghề, kỷ luật, bảo hộ & an toàn lao động..."></textarea>
@@ -662,7 +671,8 @@ function submitDiaryForm(e) {
       contractor: fd.get('contractor') || 'Nhà thầu Delta',
       workItem: fd.get('workItem') || 'Cọc khoan nhồi và Tường vây',
       location: fd.get('location') || '',
-      workers: Number(fd.get('workers')) || 0,
+      workers: Number(fd.get('workersActual')) || 0,
+      workersRequired: Number(fd.get('workersRequired')) || 0,
       equipment: fd.get('equipment') || '',
       summary: fd.get('summary') || '',
       recommendations: {
@@ -1383,14 +1393,25 @@ function renderDocsView() {
 
   const groupedRecs = recGroups.map(g => {
     const items = diariesUpToDate
-      .filter(d => d.recommendations && d.recommendations[g.key] && d.recommendations[g.key].trim() !== '')
-      .map(d => ({
-        date: d.date,
-        shift: d.shift || 'Cả ngày',
-        author: d.author,
-        location: d.location || d.workItem || '',
-        text: d.recommendations[g.key].trim()
-      }));
+      .filter(d => {
+        const hasText = d.recommendations && d.recommendations[g.key] && d.recommendations[g.key].trim() !== '';
+        if (g.key === 'workers') return hasText || d.workers > 0 || d.workersRequired > 0;
+        return hasText;
+      })
+      .map(d => {
+        let text = (d.recommendations && d.recommendations[g.key] ? d.recommendations[g.key].trim() : '');
+        if (g.key === 'workers' && (d.workers > 0 || d.workersRequired > 0)) {
+          const ratio = `[Quân số: ${d.workers || 0}/${d.workersRequired || 0}]`;
+          text = text ? `${ratio} ${text}` : ratio;
+        }
+        return {
+          date: d.date,
+          shift: d.shift || 'Cả ngày',
+          author: d.author,
+          location: d.location || d.workItem || '',
+          text
+        };
+      });
     return { ...g, items };
   });
   const generalRecs = (appData.generalRecommendations || []).filter(r => !r.date || r.date <= reportDate);
