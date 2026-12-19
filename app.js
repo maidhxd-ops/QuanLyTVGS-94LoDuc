@@ -431,7 +431,7 @@ function renderDashboard() {
             <div>
               <div style="font-weight:600;font-size:13.5px;">${escapeHtml(d.workItem || d.summary)}</div>
               <div style="font-size:12px;color:#64748b;margin-top:2px;">
-                ${formatDateVN(d.date)} • ${escapeHtml(d.shift || 'Cả ngày')} • ${escapeHtml(d.location || 'Hiện trường')}
+                ${formatDateVN(d.date)} • ${escapeHtml(d.contractor || 'Nhà thầu Delta')} • ${escapeHtml(d.author || '')}
               </div>
             </div>
             <span class="badge badge-info">${escapeHtml(d.discipline)}</span>
@@ -470,7 +470,7 @@ function renderDiaryView() {
           <option value="An toàn (HSE)" ${viewFilters.diaryDiscipline === 'An toàn (HSE)' ? 'selected' : ''}>An toàn (HSE)</option>
         </select>
       </div>
-      <button class="btn btn-primary" onclick="openDiaryModal()">+ Nhập nhật ký ca trực</button>
+      <button class="btn btn-primary" onclick="openDiaryModal()">+ Nhập nhật ký</button>
     </div>
 
     <div class="item-list">
@@ -485,7 +485,6 @@ function renderDiaryView() {
                 <span class="item-title">Ngày ${formatDateVN(d.date)} — ${escapeHtml(d.discipline || 'Kết cấu')}</span>
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <span class="badge badge-warning">${escapeHtml(d.shift || 'Cả ngày')}</span>
                 <span class="badge badge-info">${escapeHtml(d.contractor || 'Nhà thầu Delta')}</span>
               </div>
             </div>
@@ -554,7 +553,7 @@ function toggleDiaryMetaBox() {
   if (!box || !btn) return;
   const isHidden = box.style.display === 'none';
   box.style.display = isHidden ? 'grid' : 'none';
-  btn.textContent = isHidden ? '▲ Thu gọn thông tin chung' : '⚙ Thông tin ca trực (Kết cấu • Nhà thầu Delta • Cọc & Tường vây) ▾';
+  btn.textContent = isHidden ? '▲ Thu gọn thông tin chung' : '⚙ Thông tin chung (Kết cấu • Nhà thầu Delta • Cọc & Tường vây) ▾';
 }
 
 function openDiaryModal(editId) {
@@ -565,30 +564,20 @@ function openDiaryModal(editId) {
   const existing = editId ? (appData.diaries || []).find(d => d.id === editId) : null;
   const rec = (existing && existing.recommendations) || {};
   const dDate = (existing && existing.date) || todayISO();
-  const dShift = (existing && existing.shift) || 'Ca sáng (07:30 - 11:30)';
   const dDisc = (existing && existing.discipline) || 'Kết cấu';
   const dContractor = (existing && existing.contractor) || 'Nhà thầu Delta';
   const dWorkItem = (existing && existing.workItem) || 'Cọc khoan nhồi và Tường vây';
 
-  openModal(existing ? `Sửa nhật ký ca trực — ${existing.id}` : 'Nhập nhật ký giám sát theo ca trực', `
+  openModal(existing ? `Sửa nhật ký giám sát — ${existing.id}` : 'Nhập nhật ký giám sát', `
     <form onsubmit="submitDiaryForm(event, '${existing ? existing.id : ''}')">
       <div style="margin-bottom:12px;">
         <button type="button" id="diaryMetaToggleBtn" class="btn btn-outline btn-sm" style="width:100%;justify-content:space-between;background:#f8fafc;font-size:12.5px;color:#334155;" onclick="toggleDiaryMetaBox()">
-          ⚙ Thông tin ca trực (${escapeHtml(dDisc)} • ${escapeHtml(dContractor)} • ${escapeHtml(dWorkItem)}) ▾
+          ⚙ Thông tin chung (${escapeHtml(dDisc)} • ${escapeHtml(dContractor)} • ${escapeHtml(dWorkItem)}) ▾
         </button>
         <div id="diaryMetaCollapse" class="form-grid" style="display:none;margin-top:10px;padding:12px;background:#f8fafc;border:1px solid var(--border);border-radius:8px;">
           <div class="form-group">
             <label class="form-label">Ngày ghi nhận</label>
             <input class="input" type="date" name="date" value="${escapeHtml(dDate)}" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Ca trực</label>
-            <select class="select" name="shift">
-              <option value="Ca sáng (07:30 - 11:30)" ${dShift === 'Ca sáng (07:30 - 11:30)' ? 'selected' : ''}>Ca sáng (07:30 - 11:30)</option>
-              <option value="Ca chiều (13:30 - 17:30)" ${dShift === 'Ca chiều (13:30 - 17:30)' ? 'selected' : ''}>Ca chiều (13:30 - 17:30)</option>
-              <option value="Ca đêm (18:00 - 22:00)" ${dShift === 'Ca đêm (18:00 - 22:00)' ? 'selected' : ''}>Ca đêm (18:00 - 22:00)</option>
-              <option value="Cả ngày (07:30 - 17:30)" ${dShift === 'Cả ngày (07:30 - 17:30)' ? 'selected' : ''}>Cả ngày (07:30 - 17:30)</option>
-            </select>
           </div>
           <div class="form-group">
             <label class="form-label">Bộ môn giám sát</label>
@@ -599,7 +588,7 @@ function openDiaryModal(editId) {
               <option value="An toàn (HSE)" ${dDisc === 'An toàn (HSE)' ? 'selected' : ''}>An toàn (HSE)</option>
             </select>
           </div>
-          <div class="form-group">
+          <div class="form-group full">
             <label class="form-label">Nhà thầu thi công</label>
             <input class="input" type="text" name="contractor" value="${escapeHtml(dContractor)}" />
           </div>
@@ -662,7 +651,7 @@ function openDiaryModal(editId) {
         </div>
         <div style="display:flex;gap:10px;">
           <button type="button" class="btn btn-outline" onclick="closeModal()">Hủy</button>
-          <button type="submit" class="btn btn-primary">${existing ? 'Lưu thay đổi' : 'Lưu nhật ký ca trực'}</button>
+          <button type="submit" class="btn btn-primary">${existing ? 'Lưu thay đổi' : 'Lưu nhật ký'}</button>
         </div>
       </div>
     </form>
@@ -2210,8 +2199,8 @@ function openScheduleModal() {
 function downloadScheduleTemplate() {
   const rows = [
     ['Nhà thầu', 'Hạng mục thi công', 'Ngày bắt đầu (YYYY-MM-DD)', 'Ngày kết thúc (YYYY-MM-DD)', '% Kế hoạch', '% Thực tế', 'Chênh lệch ngày', 'Trạng thái', 'Ghi chú'],
-    ['Tổng thầu Coteccons', 'Thi công kết cấu tầng 13 - 15', '2026-12-20', '2027-02-15', '20', '20', '0', 'Đúng tiến độ', 'Mốc từ tiến độ tổng được duyệt'],
-    ['Nhà thầu phụ REE M&E', 'Lắp đặt hệ thống ĐHKK tầng 1 - 5', '2026-12-25', '2027-03-01', '10', '8', '-2', 'Nguy cơ chậm', 'Đang chờ bàn giao mặt bằng xây trát']
+    ['Nhà thầu Delta', 'Thi công cọc khoan nhồi', '2026-12-20', '2027-02-15', '20', '20', '0', 'Đúng tiến độ', 'Mốc từ tiến độ tổng được duyệt'],
+    ['Nhà thầu Delta', 'Thi công tường vây', '2026-12-25', '2027-03-01', '10', '8', '-2', 'Nguy cơ chậm', 'Đang triển khai theo kế hoạch']
   ];
   const csvContent = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -2248,37 +2237,88 @@ function parseCSVText(text) {
 }
 
 function normalizeDateCell(val) {
-  if (!val) return todayISO();
+  if (val === null || val === undefined || val === '') return todayISO();
+  // Hỗ trợ số ngày tuần tự của Excel (VD: 46375)
+  if (typeof val === 'number' && val > 30000 && val < 70000) {
+    const dt = new Date(Math.round((val - 25569) * 86400 * 1000));
+    if (!isNaN(dt.getTime())) return dt.toISOString().slice(0, 10);
+  }
   const s = String(val).trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-  const dm = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
-  if (dm) return `${dm[3]}-${dm[2].padStart(2, '0')}-${dm[1].padStart(2, '0')}`;
+  if (/^\d{5}$/.test(s)) {
+    const num = Number(s);
+    if (num > 30000 && num < 70000) {
+      const dt = new Date(Math.round((num - 25569) * 86400 * 1000));
+      if (!isNaN(dt.getTime())) return dt.toISOString().slice(0, 10);
+    }
+  }
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const dm4 = s.match(/(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})/);
+  if (dm4) return `${dm4[3]}-${dm4[2].padStart(2, '0')}-${dm4[1].padStart(2, '0')}`;
+  const dm2 = s.match(/(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{2})\b/);
+  if (dm2) return `20${dm2[3]}-${dm2[2].padStart(2, '0')}-${dm2[1].padStart(2, '0')}`;
   return todayISO();
 }
 
 function ingestScheduleRows(rows, fileName) {
   if (!appData.contractorSchedules) appData.contractorSchedules = [];
   let added = 0;
-  // Bỏ dòng tiêu đề nếu dòng đầu có chữ "nhà thầu" hoặc "hạng mục"
-  const startIdx = rows.length > 0 && /nhà thầu|hạng mục|contractor|package/i.test(rows[0].join(' ')) ? 1 : 0;
-  for (let i = startIdx; i < rows.length; i++) {
+
+  // Tự động dò dòng tiêu đề & vị trí cột thông minh (hỗ trợ cả file mẫu lẫn file MS Project / Excel bất kỳ)
+  let headerIdx = -1;
+  let colMap = { contractor: -1, task: -1, start: -1, end: -1, planned: -1, actual: -1, variance: -1, status: -1, note: -1 };
+
+  for (let i = 0; i < Math.min(rows.length, 15); i++) {
+    const cells = (rows[i] || []).map(c => String(c || '').toLowerCase().trim());
+    const joined = cells.join(' ');
+    if (/hạng mục|tên công việc|công tác|task name|nội dung|gói thầu|bắt đầu|start/i.test(joined)) {
+      headerIdx = i;
+      cells.forEach((c, idx) => {
+        if (/nhà thầu|đơn vị|contractor/i.test(c) && colMap.contractor === -1) colMap.contractor = idx;
+        else if (/hạng mục|tên công việc|công tác|task|nội dung|gói thầu|package/i.test(c) && colMap.task === -1) colMap.task = idx;
+        else if (/bắt đầu|khởi công|start/i.test(c) && colMap.start === -1) colMap.start = idx;
+        else if (/kết thúc|hoàn thành|finish|end/i.test(c) && !/%/.test(c) && colMap.end === -1) colMap.end = idx;
+        else if (/kế hoạch|planned/i.test(c) && colMap.planned === -1) colMap.planned = idx;
+        else if (/thực tế|actual|% hoàn thành|progress/i.test(c) && colMap.actual === -1) colMap.actual = idx;
+        else if (/chênh lệch|variance/i.test(c) && colMap.variance === -1) colMap.variance = idx;
+        else if (/trạng thái|status/i.test(c) && colMap.status === -1) colMap.status = idx;
+        else if (/ghi chú|note/i.test(c) && colMap.note === -1) colMap.note = idx;
+      });
+      break;
+    }
+  }
+
+  // Fallback theo file mẫu nếu không dò được tiêu đề
+  if (colMap.task === -1) {
+    colMap = { contractor: 0, task: 1, start: 2, end: 3, planned: 4, actual: 5, variance: 6, status: 7, note: 8 };
+  }
+
+  const startRow = headerIdx >= 0 ? headerIdx + 1 : 0;
+  for (let i = startRow; i < rows.length; i++) {
     const r = rows[i];
-    if (!r || r.length < 2 || (!r[0] && !r[1])) continue;
-    const planned = Number(String(r[4] || '0').replace(/[^0-9.\-]/g, '')) || 0;
-    const actual = Number(String(r[5] || '0').replace(/[^0-9.\-]/g, '')) || 0;
-    const variance = Number(String(r[6] || '0').replace(/[^0-9.\-]/g, '')) || 0;
-    const status = r[7] || (actual >= 100 ? 'Hoàn thành' : variance < -3 ? 'Chậm tiến độ' : variance < 0 ? 'Nguy cơ chậm' : 'Đúng tiến độ');
+    if (!r || r.length === 0) continue;
+    const taskVal = String(r[colMap.task] || '').trim();
+    if (!taskVal || taskVal.length < 2) continue;
+    const contractorVal = colMap.contractor >= 0 && r[colMap.contractor] ? String(r[colMap.contractor]).trim() : 'Nhà thầu Delta';
+    const startVal = colMap.start >= 0 ? normalizeDateCell(r[colMap.start]) : todayISO();
+    const endVal = colMap.end >= 0 ? normalizeDateCell(r[colMap.end]) : startVal;
+    const planned = colMap.planned >= 0 ? (Number(String(r[colMap.planned] || '0').replace(/[^0-9.\-]/g, '')) || 0) : 0;
+    const actual = colMap.actual >= 0 ? (Number(String(r[colMap.actual] || '0').replace(/[^0-9.\-]/g, '')) || 0) : 0;
+    const variance = colMap.variance >= 0 ? (Number(String(r[colMap.variance] || '0').replace(/[^0-9.\-]/g, '')) || 0) : 0;
+    const statusRaw = colMap.status >= 0 ? String(r[colMap.status] || '').trim() : '';
+    const status = statusRaw || (actual >= 100 ? 'Hoàn thành' : variance < -3 ? 'Chậm tiến độ' : variance < 0 ? 'Nguy cơ chậm' : 'Đúng tiến độ');
+    const noteVal = colMap.note >= 0 && r[colMap.note] ? String(r[colMap.note]).trim() : `Tự động nạp từ file: ${fileName}`;
+
     appData.contractorSchedules.unshift({
       id: `TD-${String(appData.contractorSchedules.length + 1).padStart(2, '0')}`,
-      contractor: String(r[0] || 'Nhà thầu'),
-      packageName: String(r[1] || `Hạng mục từ ${fileName}`),
-      startDate: normalizeDateCell(r[2]),
-      endDate: normalizeDateCell(r[3]),
+      contractor: contractorVal,
+      packageName: taskVal,
+      startDate: startVal,
+      endDate: endVal,
       plannedPct: Math.min(100, Math.max(0, planned)),
       actualPct: Math.min(100, Math.max(0, actual)),
       varianceDays: variance,
       status: status,
-      note: String(r[8] || `Tự động nạp từ file: ${fileName}`)
+      note: noteVal
     });
     added++;
   }
@@ -2404,34 +2444,60 @@ Mỗi hạng mục / đầu việc phải là 1 phần tử riêng với mốc n
 - "status": một trong 4 giá trị: "Đúng tiến độ", "Nguy cơ chậm", "Chậm tiến độ", "Hoàn thành"
 - "note": ghi chú ngắn nếu có (hoặc "Trích xuất bởi AI Gemini từ ${file.name}")`;
 
-    const resp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{
-            parts: [
-              { text: promptText },
-              { inline_data: { mime_type: mimeType, data: base64Data } }
-            ]
-          }],
-          generationConfig: {
-            temperature: 0.1,
-            responseMimeType: 'application/json'
-          }
-        })
-      }
-    );
+    const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+    let data = null;
+    let lastError = '';
 
-    const data = await resp.json();
-    if (!resp.ok) {
-      throw new Error((data && data.error && data.error.message) || `HTTP ${resp.status}`);
+    for (const modelName of models) {
+      statusEl.style.color = '#2563eb';
+      statusEl.textContent = `✨ Đang bóc tách tiến độ bằng AI (${modelName})...`;
+      const resp = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: promptText },
+                { inline_data: { mime_type: mimeType, data: base64Data } }
+              ]
+            }],
+            generationConfig: {
+              temperature: 0.1,
+              responseMimeType: 'application/json'
+            }
+          })
+        }
+      );
+      const json = await resp.json();
+      if (resp.ok) {
+        data = json;
+        break;
+      }
+      lastError = (json && json.error && json.error.message) || `HTTP ${resp.status}`;
+      // Nếu lỗi API Key không hợp lệ thì dừng ngay
+      if (resp.status === 400 && /API key/i.test(lastError)) break;
+      if (resp.status === 401 || resp.status === 403) break;
+    }
+
+    if (!data) {
+      throw new Error(lastError || 'Không kết nối được AI Gemini.');
     }
 
     const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
-    const items = JSON.parse(cleaned);
+    let parsed = null;
+    try {
+      parsed = JSON.parse(cleaned);
+    } catch (e) {
+      const arrMatch = cleaned.match(/\[[\s\S]*\]/);
+      if (arrMatch) parsed = JSON.parse(arrMatch[0]);
+    }
+    let items = Array.isArray(parsed)
+      ? parsed
+      : (parsed && typeof parsed === 'object' ? (parsed.items || parsed.milestones || parsed.tasks || parsed.data || Object.values(parsed).find(v => Array.isArray(v))) : null);
+
     if (!Array.isArray(items) || items.length === 0) {
       throw new Error('AI không tìm thấy mốc tiến độ nào trong tài liệu này.');
     }
