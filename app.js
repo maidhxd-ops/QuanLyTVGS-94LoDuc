@@ -521,7 +521,19 @@ function renderDiaryView() {
               </div>
             ` : ''}
 
-            ${d.image ? `<img src="${d.image}" alt="Ảnh hiện trường" class="attached-img" />` : ''}
+            ${d.image ? `
+              <div style="margin-top:8px;">
+                <img src="${d.image}" alt="Ảnh hiện trường" class="attached-img" style="cursor:zoom-in;" onclick="openAttachmentViewer('diary', '${d.id}')" title="Bấm để xem ảnh kích thước lớn" />
+                <div style="margin-top:4px;">
+                  <button class="btn btn-xs btn-outline" onclick="openAttachmentViewer('diary', '${d.id}')">🔍 Xem ảnh phóng to / Tải ảnh</button>
+                </div>
+              </div>
+            ` : ''}
+            ${d.attachmentData ? `
+              <div style="margin-top:8px;">
+                <button class="btn btn-xs btn-outline" onclick="openAttachmentViewer('diary_file', '${d.id}')">📎 Xem / Tải file: ${escapeHtml(d.attachmentName || 'Tài liệu đính kèm')}</button>
+              </div>
+            ` : ''}
             <div class="item-actions">
               <span style="font-size:12px;color:#94a3b8;">Lưu trữ nội bộ đoàn TVGS</span>
               <div style="display:flex;gap:8px;">
@@ -623,8 +635,8 @@ function openDiaryModal() {
         </div>
 
         <div class="form-group full">
-          <label class="form-label">Đính kèm ảnh hiện trường (tùy chọn)</label>
-          <input class="input" type="file" id="diaryImageInput" accept="image/*" />
+          <label class="form-label">Đính kèm ảnh hiện trường hoặc file (Ảnh, PDF, Word, Excel — tùy chọn)</label>
+          <input class="input" type="file" id="diaryImageInput" accept="image/*,.pdf,.doc,.docx,.xlsx,.xls" />
         </div>
       </div>
       <div class="form-actions">
@@ -639,7 +651,7 @@ function submitDiaryForm(e) {
   e.preventDefault();
   const fd = new FormData(e.target);
   const fileInput = document.getElementById('diaryImageInput');
-  const saveRecord = (imgData) => {
+  const saveRecord = (imgData, fileData, fileName) => {
     const dateVal = fd.get('date') || todayISO();
     const newItem = {
       id: `NK-${dateVal.replace(/-/g, '')}-${String(appData.diaries.length + 1).padStart(2, '0')}`,
@@ -660,7 +672,9 @@ function submitDiaryForm(e) {
         equipment: fd.get('recEquipment')
       },
       author: getCurrentRole().name,
-      image: imgData || ''
+      image: imgData || '',
+      attachmentName: fileName || '',
+      attachmentData: fileData || ''
     };
     appData.diaries.unshift(newItem);
     saveAppData(appData);
@@ -670,10 +684,117 @@ function submitDiaryForm(e) {
   };
 
   if (fileInput && fileInput.files && fileInput.files[0]) {
-    compressImageFile(fileInput.files[0], 800, 0.72, (compressed) => saveRecord(compressed));
+    const f = fileInput.files[0];
+    readAttachmentFile(f, (dataUrl, isImg) => {
+      if (isImg) saveRecord(dataUrl, '', f.name);
+      else saveRecord('', dataUrl, f.name);
+    });
   } else {
-    saveRecord('');
+    saveRecord('', '', '');
   }
+}
+
+function readAttachmentFile(file, callback) {
+  if (!file) { callback('', false); return; }
+  const isImage = (file.type && file.type.startsWith('image/')) || /\.(png|jpe?g|gif|webp)$/i.test(file.name);
+  if (isImage) {
+    compressImageFile(file, 1000, 0.78, (compressed) => callback(compressed, true));
+    return;
+  }
+  if (file.size > 4.5 * 1024 * 1024) {
+    showToast('File vượt quá 4.5MB — vui lòng nén nhỏ hơn để đồng bộ đám mây.');
+    callback('', false);
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = (ev) => callback(ev.target.result || '', false);
+  reader.onerror = () => {
+    showToast('Không thể đọc file đính kèm.');
+    callback('', false);
+  };
+  reader.readAsDataURL(file);
+}
+
+function dataUrlToBlobUrl(dataUrl) {
+  try {
+    const parts = dataUrl.split(',');
+    const mimeMatch = parts[0].match(/:(.*?);/);
+    const mime = mimeMatch ? mimeMatch[1] : 'application/octet-stream';
+    const bstr = atob(parts[1]);
+    let n = bstr.length;
+    const u8arr = new Uint8Array(n);
+    while (n--) u8arr[n] = bstr.charCodeAt(n);
+    const blob = new Blob([u8arr], { type: mime });
+    return URL.createObjectURL(blob);
+  } catch (e) {
+    return dataUrl;
+  }
+}
+
+function downloadDataUrl(dataUrl, filename) {
+  const url = dataUrlToBlobUrl(dataUrl);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename || 'tai_lieu_tvgs';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+function openAttachmentViewer(kind, id) {
+  let dataUrl = '';
+  let fileName = 'Tài liệu đính kèm';
+  if (kind === 'diary') {
+    const d = (appData.diaries || []).find(x => x.id === id);
+    if (!d || !d.image) return;
+    dataUrl = d.image;
+    fileName = d.attachmentName || `Anh_NhatKy_${d.id}.jpg`;
+  } else if (kind === 'diary_file') {
+    const d = (appData.diaries || []).find(x => x.id === id);
+    if (!d || !d.attachmentData) return;
+    dataUrl = d.attachmentData;
+    fileName = d.attachmentName || `File_NhatKy_${d.id}`;
+  } else if (kind === 'doc') {
+    const doc = (appData.documents || []).find(x => x.id === id);
+    if (!doc || !doc.attachmentData) {
+      showToast('File này được tải lên từ phiên bản cũ chưa lưu nội dung file — bạn vui lòng upload lại file nhé.');
+      return;
+    }
+    dataUrl = doc.attachmentData;
+    fileName = doc.attachmentName || `CongVan_${doc.id}`;
+  }
+
+  const isImg = dataUrl.startsWith('data:image/');
+  const isPdf = dataUrl.startsWith('data:application/pdf');
+  const blobUrl = dataUrlToBlobUrl(dataUrl);
+  window._lastViewerData = { dataUrl, fileName };
+
+  let previewHtml = '';
+  if (isImg) {
+    previewHtml = `<div style="text-align:center;"><img src="${dataUrl}" alt="${escapeHtml(fileName)}" style="max-width:100%;max-height:65vh;border-radius:8px;border:1px solid var(--border);" /></div>`;
+  } else if (isPdf) {
+    previewHtml = `
+      <iframe src="${blobUrl}" style="width:100%;height:62vh;border:1px solid var(--border);border-radius:8px;"></iframe>
+      <p style="font-size:12px;color:#64748b;margin-top:8px;">Nếu điện thoại không hiển thị khung xem trực tiếp PDF, hãy bấm nút <strong>Mở tab mới</strong> hoặc <strong>Tải xuống</strong> bên dưới.</p>
+    `;
+  } else {
+    previewHtml = `
+      <div style="text-align:center;padding:24px 12px;background:#f8fafc;border-radius:8px;border:1px solid var(--border);">
+        <div style="font-size:32px;margin-bottom:8px;">📄</div>
+        <div style="font-weight:700;margin-bottom:4px;">${escapeHtml(fileName)}</div>
+        <div style="font-size:12.5px;color:#64748b;">Định dạng file này cần tải xuống để mở bằng Word / Excel trên thiết bị của bạn.</div>
+      </div>
+    `;
+  }
+
+  openModal(`Xem tài liệu — ${fileName}`, `
+    ${previewHtml}
+    <div class="form-actions">
+      <a class="btn btn-outline btn-sm" href="${blobUrl}" target="_blank" rel="noopener">↗ Mở tab mới</a>
+      <button type="button" class="btn btn-primary btn-sm" onclick="downloadDataUrl(window._lastViewerData.dataUrl, window._lastViewerData.fileName)">⬇ Tải xuống</button>
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+  `);
 }
 
 function compressImageFile(file, maxWidth, quality, callback) {
@@ -1442,7 +1563,11 @@ function renderDocsView() {
                 <td>${escapeHtml(d.partner)}</td>
                 <td>
                   <span class="badge ${d.source === 'AI (Texo E)' ? 'badge-warning' : 'badge-neutral'}">${escapeHtml(d.source || 'Nhập trực tiếp')}</span>
-                  ${d.attachmentName ? `<div style="font-size:11.5px;color:var(--primary);margin-top:3px;">📎 ${escapeHtml(d.attachmentName)}</div>` : ''}
+                  ${d.attachmentName ? (
+                    d.attachmentData
+                      ? `<div style="margin-top:4px;"><button class="btn btn-xs btn-outline" style="color:var(--primary);" onclick="openAttachmentViewer('doc', '${d.id}')">👁 Xem / Tải: ${escapeHtml(d.attachmentName)}</button></div>`
+                      : `<div style="font-size:11.5px;color:#64748b;margin-top:3px;">📎 ${escapeHtml(d.attachmentName)}</div>`
+                  ) : ''}
                 </td>
                 <td>
                   <span class="badge ${d.status === 'Đã hoàn thành' ? 'badge-success' : d.status === 'Chờ phản hồi' ? 'badge-warning' : 'badge-info'}">${escapeHtml(d.status)}</span>
@@ -1653,22 +1778,27 @@ function submitTexoAiForm(e) {
   e.preventDefault();
   const fd = new FormData(e.target);
   const fileInput = document.getElementById('texoFileInput');
-  const fileName = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0].name : '';
-  appData.documents.unshift({
-    id: `CV-2026-${String(appData.documents.length + 46)}`,
-    direction: 'Đi',
-    number: fd.get('number'),
-    date: todayISO(),
-    subject: fd.get('subject'),
-    partner: fd.get('partner'),
-    status: 'Đang theo dõi',
-    source: 'AI (Texo E)',
-    attachmentName: fileName
-  });
-  saveAppData(appData);
-  closeModal();
-  showToast('Đã lưu công văn tổng hợp từ AI (Texo E)!');
-  renderCurrentView();
+  const file = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+  const finishSave = (fileData) => {
+    appData.documents.unshift({
+      id: `CV-2026-${String(appData.documents.length + 46)}`,
+      direction: 'Đi',
+      number: fd.get('number'),
+      date: todayISO(),
+      subject: fd.get('subject'),
+      partner: fd.get('partner'),
+      status: 'Đang theo dõi',
+      source: 'AI (Texo E)',
+      attachmentName: file ? file.name : '',
+      attachmentData: fileData || ''
+    });
+    saveAppData(appData);
+    closeModal();
+    showToast('Đã lưu công văn tổng hợp từ AI (Texo E)!');
+    renderCurrentView();
+  };
+  if (file) readAttachmentFile(file, (dataUrl) => finishSave(dataUrl));
+  else finishSave('');
 }
 
 function openDocModal() {
@@ -1692,7 +1822,7 @@ function openDocModal() {
         </div>
         <div class="form-group">
           <label class="form-label">Đơn vị gửi / nhận</label>
-          <input class="input" type="text" name="partner" placeholder="Ban QLDA / Tổng thầu..." required />
+          <input class="input" type="text" name="partner" value="Nhà thầu Delta" required />
         </div>
         <div class="form-group full">
           <label class="form-label">Trích yếu nội dung</label>
@@ -1723,22 +1853,27 @@ function submitDocForm(e) {
   e.preventDefault();
   const fd = new FormData(e.target);
   const fileInput = document.getElementById('docFileInput');
-  const fileName = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0].name : '';
-  appData.documents.unshift({
-    id: `CV-2026-${String(appData.documents.length + 46)}`,
-    direction: fd.get('direction'),
-    number: fd.get('number'),
-    date: fd.get('date'),
-    subject: fd.get('subject'),
-    partner: fd.get('partner'),
-    status: fd.get('status'),
-    source: fileName ? 'Upload file' : 'Nhập trực tiếp',
-    attachmentName: fileName
-  });
-  saveAppData(appData);
-  closeModal();
-  showToast('Đã lưu công văn mới.');
-  renderCurrentView();
+  const file = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+  const finishSave = (fileData) => {
+    appData.documents.unshift({
+      id: `CV-2026-${String(appData.documents.length + 46)}`,
+      direction: fd.get('direction'),
+      number: fd.get('number'),
+      date: fd.get('date'),
+      subject: fd.get('subject'),
+      partner: fd.get('partner'),
+      status: fd.get('status'),
+      source: file ? 'Upload file' : 'Nhập trực tiếp',
+      attachmentName: file ? file.name : '',
+      attachmentData: fileData || ''
+    });
+    saveAppData(appData);
+    closeModal();
+    showToast('Đã lưu công văn và file đính kèm!');
+    renderCurrentView();
+  };
+  if (file) readAttachmentFile(file, (dataUrl) => finishSave(dataUrl));
+  else finishSave('');
 }
 
 function exportSummaryCSV() {
