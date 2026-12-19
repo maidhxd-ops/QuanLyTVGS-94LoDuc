@@ -40,8 +40,102 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+const AUTH_STORAGE_KEY = 'tvgs_94loduc_auth_user_v1';
+let loggedInUser = null;
+try {
+  const savedAuth = localStorage.getItem(AUTH_STORAGE_KEY);
+  if (savedAuth) loggedInUser = JSON.parse(savedAuth);
+} catch (e) {}
+
+function getPermissionsForAccountRole(accountRole) {
+  if (accountRole === 'Admin') return ROLES.truong_doan.permissions;
+  if (accountRole === 'Thư ký') return ROLES.thu_ky.permissions;
+  return ROLES.tvgs_vien.permissions;
+}
+
+function getInitials(name) {
+  const parts = String(name || 'TV').trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[parts.length - 2][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
 function getCurrentRole() {
+  if (loggedInUser) {
+    const accRole = loggedInUser.accountRole || 'TVGS viên';
+    return {
+      id: loggedInUser.username || 'user',
+      name: loggedInUser.name,
+      title: `${loggedInUser.role || accRole} (${accRole})`,
+      username: loggedInUser.username,
+      initials: getInitials(loggedInUser.name),
+      color: accRole === 'Admin' ? '#d97706' : accRole === 'Thư ký' ? '#059669' : '#2563eb',
+      permissions: getPermissionsForAccountRole(accRole)
+    };
+  }
   return ROLES[currentRoleKey] || ROLES.truong_doan;
+}
+
+function showLoginGate(show) {
+  const loginEl = document.getElementById('loginScreen');
+  const appEl = document.getElementById('appShell');
+  if (!loginEl || !appEl) return;
+  loginEl.classList.toggle('hidden', !show);
+  appEl.style.display = show ? 'none' : '';
+}
+
+function handleLoginSubmit(e) {
+  e.preventDefault();
+  const username = (document.getElementById('loginUsername').value || '').trim().toLowerCase();
+  const password = (document.getElementById('loginPassword').value || '').trim();
+  const errEl = document.getElementById('loginError');
+  errEl.textContent = '';
+
+  const staffList = appData.staff || [];
+  let matched = staffList.find(s => (s.username || '').toLowerCase() === username);
+
+  // Fallback đảm bảo tài khoản Admin gốc luôn đăng nhập được
+  if (!matched && username === 'admin.mai') {
+    matched = DEFAULT_DATA.staff[0];
+  }
+
+  if (!matched) {
+    errEl.textContent = 'Không tìm thấy tài khoản này. Vui lòng liên hệ Admin (KS. Nguyễn Văn Mai).';
+    return;
+  }
+  if ((matched.accountStatus || 'Đang hoạt động') === 'Tạm khóa') {
+    errEl.textContent = 'Tài khoản này đang bị Admin tạm khóa.';
+    return;
+  }
+
+  const expectedPass = matched.password || 'Tvgs@2026';
+  if (password !== expectedPass) {
+    errEl.textContent = 'Mật khẩu không chính xác.';
+    return;
+  }
+
+  loggedInUser = {
+    id: matched.id,
+    name: matched.name,
+    username: matched.username,
+    role: matched.role,
+    accountRole: matched.accountRole || 'TVGS viên'
+  };
+  localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(loggedInUser));
+  showLoginGate(false);
+  renderRoleCard();
+  switchView(currentView);
+  showToast(`Chào mừng ${loggedInUser.name} đăng nhập hệ thống!`);
+}
+
+function handleLogout() {
+  if (!confirm('Bạn có chắc muốn đăng xuất khỏi hệ thống?')) return;
+  loggedInUser = null;
+  localStorage.removeItem(AUTH_STORAGE_KEY);
+  const pwd = document.getElementById('loginPassword');
+  if (pwd) pwd.value = '';
+  const err = document.getElementById('loginError');
+  if (err) err.textContent = '';
+  showLoginGate(true);
 }
 
 function hasPermission(perm) {
@@ -97,7 +191,8 @@ function closeModalOnBackdrop(e) {
 
 function renderRoleCard() {
   const role = getCurrentRole();
-  document.getElementById('roleSwitcher').value = role.id;
+  const switcher = document.getElementById('roleSwitcher');
+  if (switcher) switcher.value = role.id;
   document.getElementById('roleUserCard').innerHTML = `
     <div class="avatar" style="background:${role.color}">${role.initials}</div>
     <div>
@@ -251,17 +346,18 @@ function renderDashboard() {
         <table>
           <thead>
             <tr>
-              <th>Nhà thầu & Hạng mục</th>
-              <th>Kế hoạch</th>
-              <th style="min-width:190px;">Kế hoạch vs Thực tế</th>
+              <th>Hạng mục & Nhà thầu</th>
+              <th>Mốc bắt đầu</th>
+              <th>Mốc kết thúc</th>
+              <th style="min-width:170px;">Kế hoạch vs Thực tế</th>
               <th>Chênh lệch</th>
               <th>Trạng thái</th>
-              <th>Ghi chú / Biện pháp</th>
+              <th>Ghi chú</th>
               <th>Thao tác</th>
             </tr>
           </thead>
           <tbody>
-            ${filteredSchedules.length === 0 ? '<tr><td colspan="7" class="empty-state">Không có hạng mục tiến độ nào phù hợp.</td></tr>' : filteredSchedules.map(item => {
+            ${filteredSchedules.length === 0 ? '<tr><td colspan="8" class="empty-state">Chưa có hạng mục tiến độ. Bấm "+ Thêm mốc tiến độ / Upload file" để nạp từ PDF/Excel.</td></tr>' : filteredSchedules.map(item => {
               const diffPct = item.actualPct - item.plannedPct;
               const barColor = item.status === 'Chậm tiến độ' ? '#ef4444' : item.status === 'Nguy cơ chậm' ? '#f59e0b' : '#10b981';
               const varText = item.varianceDays < 0
@@ -275,9 +371,8 @@ function renderDashboard() {
                     <div style="font-weight:700;color:var(--text-main);">${escapeHtml(item.packageName)}</div>
                     <div style="font-size:12px;color:var(--primary);font-weight:600;margin-top:2px;">${escapeHtml(item.contractor)}</div>
                   </td>
-                  <td style="white-space:nowrap;font-size:12px;">
-                    ${formatDateVN(item.startDate)}<br>→ <strong>${formatDateVN(item.endDate)}</strong>
-                  </td>
+                  <td style="white-space:nowrap;font-size:12.5px;">${formatDateVN(item.startDate)}</td>
+                  <td style="white-space:nowrap;font-size:12.5px;"><strong>${formatDateVN(item.endDate)}</strong></td>
                   <td>
                     <div style="font-size:11.5px;color:#64748b;display:flex;justify-content:space-between;margin-bottom:3px;">
                       <span>KH: <strong>${item.plannedPct}%</strong></span>
@@ -387,27 +482,20 @@ function renderDiaryView() {
             <div class="item-header">
               <div>
                 <span class="item-code">${escapeHtml(d.id)}</span>
-                <span class="item-title">Ngày ${formatDateVN(d.date)} — ${escapeHtml(d.discipline)}</span>
+                <span class="item-title">Ngày ${formatDateVN(d.date)} — ${escapeHtml(d.discipline || 'Kết cấu')}</span>
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 <span class="badge badge-warning">${escapeHtml(d.shift || 'Cả ngày')}</span>
-                <span class="badge badge-info">${escapeHtml(d.weather)}</span>
+                <span class="badge badge-info">${escapeHtml(d.contractor || 'Nhà thầu Delta')}</span>
               </div>
             </div>
 
             <div class="diary-location-bar">
-              <span><strong>🏗️ Hạng mục thi công:</strong> ${escapeHtml(d.workItem || 'Chưa ghi rõ')}</span>
-              <span><strong>📍 Vị trí (Ở đâu):</strong> ${escapeHtml(d.location || 'Chưa ghi rõ')}</span>
+              <span><strong>🏗️ Hạng mục:</strong> ${escapeHtml(d.workItem || 'Cọc khoan nhồi và Tường vây')}</span>
+              <span><strong>👷 Kỹ sư trực:</strong> ${escapeHtml(d.author)}</span>
             </div>
 
-            <div class="meta-row">
-              <span><strong>Nhà thầu:</strong> ${escapeHtml(d.contractor)}</span>
-              <span><strong>Công nhân:</strong> ${d.workers} người</span>
-              <span><strong>Kỹ sư trực:</strong> ${escapeHtml(d.author)}</span>
-            </div>
-
-            <div class="item-body"><strong>Diễn biến thi công:</strong> ${escapeHtml(d.summary)}</div>
-            <div class="item-body" style="font-size:12.5px;color:#475569;"><strong>Máy móc / Thiết bị tại hiện trường:</strong> ${escapeHtml(d.equipment || 'Không ghi nhận')}</div>
+            ${d.summary ? `<div class="item-body"><strong>Diễn biến & Khối lượng thi công:</strong> ${escapeHtml(d.summary)}</div>` : ''}
 
             ${hasRec ? `
               <div class="rec-box">
@@ -472,42 +560,33 @@ function openDiaryModal() {
         <div class="form-group">
           <label class="form-label">Bộ môn giám sát</label>
           <select class="select" name="discipline">
-            <option value="Kết cấu">Kết cấu</option>
+            <option value="Kết cấu" selected>Kết cấu</option>
             <option value="Kiến trúc">Kiến trúc</option>
             <option value="MEP">MEP</option>
             <option value="An toàn (HSE)">An toàn (HSE)</option>
           </select>
         </div>
         <div class="form-group">
-          <label class="form-label">Thời tiết & Nhiệt độ</label>
-          <input class="input" type="text" name="weather" placeholder="VD: Nắng nhẹ, 23°C" />
-        </div>
-        <div class="form-group">
           <label class="form-label">Nhà thầu thi công</label>
-          <input class="input" type="text" name="contractor" placeholder="VD: Tên nhà thầu..." />
+          <input class="input" type="text" name="contractor" value="Nhà thầu Delta" />
         </div>
-        <div class="form-group">
-          <label class="form-label">Số lượng công nhân</label>
-          <input class="input" type="number" name="workers" min="0" placeholder="VD: 50" />
+        <div class="form-group full">
+          <label class="form-label">Hạng mục thi công</label>
+          <input class="input" type="text" name="workItem" value="Cọc khoan nhồi và Tường vây" list="workItemDefaults" />
+          <datalist id="workItemDefaults">
+            <option value="Cọc khoan nhồi và Tường vây"></option>
+            <option value="Cọc khoan nhồi"></option>
+            <option value="Tường vây"></option>
+            <option value="Đào đất & Kết cấu tầng hầm"></option>
+            <option value="Kết cấu phần thân"></option>
+          </datalist>
         </div>
 
-        <div class="form-section-title">1. Thông tin thi công trong ca trực (nhập các mục cần ghi nhận)</div>
+        <div class="form-section-title">1. Diễn biến & Khối lượng thi công trong ca trực</div>
 
-        <div class="form-group full">
-          <label class="form-label">Hạng mục thi công (Hạng mục nào?)</label>
-          <input class="input" type="text" name="workItem" placeholder="VD: Lắp dựng cốt thép dầm sàn / Xây tường ngăn / Lắp ống PCCC..." />
-        </div>
-        <div class="form-group full">
-          <label class="form-label">Vị trí thi công (Ở đâu?)</label>
-          <input class="input" type="text" name="location" placeholder="VD: Tầng 12 - Trục A-F, Tầng hầm B1 khu B..." />
-        </div>
-        <div class="form-group full">
-          <label class="form-label">Máy móc, thiết bị đang hoạt động</label>
-          <input class="input" type="text" name="equipment" placeholder="VD: 02 Cẩu tháp, 01 Bơm bê tông, máy trộn vữa..." />
-        </div>
         <div class="form-group full">
           <label class="form-label">Diễn biến & Khối lượng thi công</label>
-          <textarea class="textarea" name="summary" placeholder="Mô tả chi tiết tiến độ, khối lượng công việc nhà thầu thực hiện trong ca..."></textarea>
+          <textarea class="textarea" style="min-height:95px;" name="summary" placeholder="Ghi nhận diễn biến thi công, vị trí và khối lượng thực hiện trong ca trực..."></textarea>
         </div>
 
         <div class="form-section-title">2. Kiến nghị của Kỹ sư TVGS</div>
@@ -553,9 +632,9 @@ function submitDiaryForm(e) {
       date: dateVal,
       shift: fd.get('shift') || 'Cả ngày',
       weather: fd.get('weather') || 'Chưa ghi nhận',
-      discipline: fd.get('discipline') || 'Chung',
-      contractor: fd.get('contractor') || 'Chưa ghi nhận',
-      workItem: fd.get('workItem') || '',
+      discipline: fd.get('discipline') || 'Kết cấu',
+      contractor: fd.get('contractor') || 'Nhà thầu Delta',
+      workItem: fd.get('workItem') || 'Cọc khoan nhồi và Tường vây',
       location: fd.get('location') || '',
       workers: Number(fd.get('workers')) || 0,
       equipment: fd.get('equipment') || '',
@@ -1132,6 +1211,7 @@ function submitStaffForm(e) {
     id: `NS-${String(appData.staff.length + 1).padStart(2, '0')}`,
     name: fd.get('name'),
     username: fd.get('username').trim().toLowerCase(),
+    password: (fd.get('password') || 'Tvgs@2026').trim(),
     accountRole: fd.get('accountRole'),
     accountStatus: 'Đang hoạt động',
     role: fd.get('role'),
@@ -1454,7 +1534,7 @@ function openTexoAiModal() {
         </div>
         <div class="form-group">
           <label class="form-label">Đơn vị nhận</label>
-          <input class="input" type="text" name="partner" value="Tổng thầu Coteccons" required />
+          <input class="input" type="text" name="partner" value="Nhà thầu Delta" required />
         </div>
         <div class="form-group full">
           <label class="form-label">Nội dung tổng hợp từ Texo E / Nhật ký TVGS</label>
@@ -1786,11 +1866,11 @@ function openScheduleModal() {
       <div class="form-grid">
         <div class="form-group full">
           <label class="form-label">Tên nhà thầu</label>
-          <input class="input" type="text" name="contractor" placeholder="VD: Tổng thầu Coteccons, REE M&E..." required />
+          <input class="input" type="text" name="contractor" value="Nhà thầu Delta" required />
         </div>
         <div class="form-group full">
           <label class="form-label">Hạng mục / Gói thầu thi công</label>
-          <input class="input" type="text" name="packageName" placeholder="VD: Thi công kết cấu phần thân tầng 12-15..." required />
+          <input class="input" type="text" name="packageName" value="Cọc khoan nhồi và Tường vây" required />
         </div>
         <div class="form-group">
           <label class="form-label">Ngày bắt đầu kế hoạch</label>
@@ -2019,10 +2099,10 @@ async function extractScheduleWithGemini(file, apiKey, statusEl) {
     });
 
     const mimeType = file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
-    const promptText = `Bạn là kỹ sư tư vấn giám sát xây dựng. Hãy đọc tài liệu tiến độ thi công đính kèm và bóc tách TẤT CẢ các hạng mục / mốc tiến độ chi tiết thành một mảng JSON hợp lệ (chỉ trả về JSON array thuần, không kèm markdown hay giải thích).
-Mỗi phần tử trong mảng gồm đúng các khóa sau:
-- "contractor": tên nhà thầu (nếu không rõ ghi "Tổng thầu")
-- "packageName": tên hạng mục / công việc thi công cụ thể
+    const promptText = `Bạn là kỹ sư tư vấn giám sát xây dựng. Hãy đọc tài liệu tiến độ thi công đính kèm và TÁCH RIÊNG từng hạng mục / đầu việc chi tiết thành các phần tử riêng biệt trong một mảng JSON hợp lệ (chỉ trả về JSON array thuần, không kèm markdown hay giải thích).
+Mỗi hạng mục / đầu việc phải là 1 phần tử riêng với mốc ngày bắt đầu và kết thúc riêng biệt, gồm đúng các khóa sau:
+- "contractor": tên nhà thầu (nếu tài liệu không ghi rõ thì mặc định ghi "Nhà thầu Delta")
+- "packageName": tên hạng mục / công việc thi công cụ thể (tách rõ từng hạng mục, không gộp chung)
 - "startDate": ngày bắt đầu định dạng YYYY-MM-DD (nếu không rõ ghi "${todayISO()}")
 - "endDate": ngày kết thúc định dạng YYYY-MM-DD (nếu không rõ ghi "${todayISO()}")
 - "plannedPct": số nguyên 0-100 (% kế hoạch, nếu không có ghi 0)
@@ -2068,7 +2148,7 @@ Mỗi phần tử trong mảng gồm đúng các khóa sau:
       const it = items[i];
       appData.contractorSchedules.unshift({
         id: `TD-${String(appData.contractorSchedules.length + 1).padStart(2, '0')}`,
-        contractor: String(it.contractor || 'Tổng thầu'),
+        contractor: String(it.contractor || 'Nhà thầu Delta'),
         packageName: String(it.packageName || 'Hạng mục tiến độ'),
         startDate: normalizeShortDate(it.startDate),
         endDate: normalizeShortDate(it.endDate),
@@ -2128,7 +2208,7 @@ async function extractScheduleFromPDF(file, statusEl) {
     const headerNoise = /^(stt|id|task name|tên công việc|hạng mục|bắt đầu|kết thúc|start|finish|duration|thời gian|page\s+\d|trang\s+\d)/i;
 
     const extracted = [];
-    let detectedContractor = 'Tổng thầu (Từ PDF tiến độ)';
+    let detectedContractor = 'Nhà thầu Delta';
     for (const line of allLines.slice(0, 15)) {
       const cm = line.match(/(?:nhà thầu|đơn vị thi công|contractor)\s*[:\-]\s*(.+)/i);
       if (cm && cm[1]) {
@@ -2306,17 +2386,26 @@ function initApp() {
     btn.addEventListener('click', () => switchView(btn.dataset.view));
   });
 
-  // Sự kiện đổi vai trò
-  document.getElementById('roleSwitcher').addEventListener('change', (e) => {
-    currentRoleKey = e.target.value;
-    localStorage.setItem('tvgs_94loduc_role', currentRoleKey);
-    renderRoleCard();
-    showToast(`Đã chuyển sang vai trò: ${getCurrentRole().title}`);
-    renderCurrentView();
-  });
+  // Sự kiện đổi vai trò (nếu có)
+  const roleSwitcherEl = document.getElementById('roleSwitcher');
+  if (roleSwitcherEl) {
+    roleSwitcherEl.addEventListener('change', (e) => {
+      currentRoleKey = e.target.value;
+      localStorage.setItem('tvgs_94loduc_role', currentRoleKey);
+      renderRoleCard();
+      showToast(`Đã chuyển sang vai trò: ${getCurrentRole().title}`);
+      renderCurrentView();
+    });
+  }
 
-  renderRoleCard();
-  switchView(currentView);
+  // Kiểm tra trạng thái đăng nhập khi mở trang
+  if (!loggedInUser) {
+    showLoginGate(true);
+  } else {
+    showLoginGate(false);
+    renderRoleCard();
+    switchView(currentView);
+  }
 
   // Cho phép bấm vào badge đám mây để xem hướng dẫn bật Firestore nếu chưa kết nối
   const cloudBadge = document.getElementById('cloudSyncBadge');

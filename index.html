@@ -7,10 +7,42 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=13" />
+  <link rel="stylesheet" href="styles.css?v=14" />
 </head>
 <body>
-  <div class="app-shell">
+  <!-- Login Screen Overlay -->
+  <div id="loginScreen" class="login-screen hidden">
+    <div class="login-card">
+      <div class="login-header">
+        <div class="brand-logo" style="width:48px;height:48px;margin:0 auto 12px;">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 20h20" />
+            <path d="M5 20V8l7-5 7 5v12" />
+            <path d="M9 20v-6h6v6" />
+          </svg>
+        </div>
+        <h1 class="login-title">TVGS 94 Lò Đúc</h1>
+        <p class="login-sub">Hệ thống Quản lý Nội bộ Đoàn Tư vấn Giám sát</p>
+      </div>
+      <form id="loginForm" onsubmit="handleLoginSubmit(event)">
+        <div class="form-group">
+          <label class="form-label" for="loginUsername">Tên đăng nhập (Username)</label>
+          <input class="input" type="text" id="loginUsername" name="username" placeholder="VD: admin.mai" autocomplete="username" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="loginPassword">Mật khẩu</label>
+          <input class="input" type="password" id="loginPassword" name="password" placeholder="Nhập mật khẩu..." autocomplete="current-password" required />
+        </div>
+        <div id="loginError" class="login-error"></div>
+        <button type="submit" class="btn btn-primary" style="width:100%;margin-top:6px;padding:11px;">Đăng nhập hệ thống</button>
+      </form>
+      <div class="login-hint">
+        Tài khoản Quản trị mặc định: <code>admin.mai</code> / <code>Tvgs@2026</code>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-shell" id="appShell">
     <!-- Mobile Sidebar Backdrop -->
     <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
 
@@ -52,13 +84,11 @@
 
       <div class="sidebar-footer">
         <div class="role-box">
-          <label for="roleSwitcher" class="role-label">Vai trò đang trải nghiệm</label>
-          <select id="roleSwitcher" class="role-select">
-            <option value="truong_doan">Admin — KS. Nguyễn Văn Mai</option>
-            <option value="tvgs_vien">TVGS viên (Hiện trường)</option>
-            <option value="thu_ky">Thư ký công trường</option>
-          </select>
-          <div id="roleUserCard" class="role-user-card"></div>
+          <span class="role-label">Tài khoản đang đăng nhập</span>
+          <div id="roleUserCard" class="role-user-card" style="margin-top:4px;padding-top:0;border-top:none;"></div>
+          <button class="btn btn-xs btn-danger-outline" style="width:100%;margin-top:10px;background:rgba(239,68,68,0.12);border-color:rgba(239,68,68,0.35);color:#fca5a5;" onclick="handleLogout()">
+            Đăng xuất
+          </button>
         </div>
         <button class="reset-btn" onclick="handleResetDemo()" title="Xóa toàn bộ dữ liệu đã nhập về trạng thái trống">
           ↺ Đặt lại dữ liệu trống
@@ -131,7 +161,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script>
-  <script src="data.js?v=13"></script>
-  <script src="app.js?v=13"></script>
+  <script src="data.js?v=14"></script>
+  <script src="app.js?v=14"></script>
 </body>
 </html>

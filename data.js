@@ -47,6 +47,7 @@ const DEFAULT_DATA = {
       id: 'NS-01',
       name: 'KS. Nguyễn Văn Mai',
       username: 'admin.mai',
+      password: 'Tvgs@2026',
       accountRole: 'Admin',
       accountStatus: 'Đang hoạt động',
       role: 'Tư vấn giám sát trưởng',
