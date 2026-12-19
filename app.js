@@ -14,7 +14,8 @@ const viewFilters = {
   ncrSeverity: 'all',
   qaTab: 'rfi',
   docsDirection: 'all',
-  reportAsOfDate: '',
+  reportFromDate: '',
+  reportToDate: '',
   scheduleContractor: 'all',
   scheduleStatus: 'all'
 };
@@ -142,12 +143,50 @@ function hasPermission(perm) {
   return getCurrentRole().permissions.includes(perm);
 }
 
-function todayISO() {
-  const d = new Date();
+function toLocalISO(d) {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+function todayISO() {
+  return toLocalISO(new Date());
+}
+
+function getTuesdayReportRange(refDate = new Date()) {
+  const base = new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate());
+  const dayOfWeek = base.getDay(); // 0=CN, 1=T2, 2=T3, ..., 6=T7
+  const diffToTuesday = (dayOfWeek - 2 + 7) % 7;
+  const start = new Date(base);
+  start.setDate(base.getDate() - diffToTuesday);
+  const end = new Date(start);
+  end.setDate(start.getDate() + 7);
+  return { from: toLocalISO(start), to: toLocalISO(end) };
+}
+
+function shiftReportWeek(deltaDays) {
+  const def = getTuesdayReportRange();
+  const curFrom = viewFilters.reportFromDate || def.from;
+  const curTo = viewFilters.reportToDate || def.to;
+  const parseISO = (s) => {
+    const [y, m, d] = s.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  };
+  const nextFrom = parseISO(curFrom);
+  nextFrom.setDate(nextFrom.getDate() + deltaDays);
+  const nextTo = parseISO(curTo);
+  nextTo.setDate(nextTo.getDate() + deltaDays);
+  viewFilters.reportFromDate = toLocalISO(nextFrom);
+  viewFilters.reportToDate = toLocalISO(nextTo);
+  renderCurrentView();
+}
+
+function resetReportToCurrentTuesdayWeek() {
+  const def = getTuesdayReportRange();
+  viewFilters.reportFromDate = def.from;
+  viewFilters.reportToDate = def.to;
+  renderCurrentView();
 }
 
 function formatDateVN(isoStr) {
@@ -1389,17 +1428,23 @@ function submitStaffForm(e) {
 // 6. CÔNG VĂN & BÁO CÁO
 // ==========================================
 function renderDocsView() {
-  const reportDate = viewFilters.reportAsOfDate || todayISO();
+  const defaultRange = getTuesdayReportRange();
+  const reportFromDate = viewFilters.reportFromDate || defaultRange.from;
+  const reportToDate = viewFilters.reportToDate || defaultRange.to;
+  const isInReportRange = (dateStr) => {
+    if (!dateStr) return false;
+    return dateStr >= reportFromDate && dateStr <= reportToDate;
+  };
   const filteredDocs = appData.documents.filter(d =>
     (viewFilters.docsDirection === 'all' || d.direction === viewFilters.docsDirection) &&
-    (!d.date || d.date <= reportDate)
+    isInReportRange(d.date)
   );
   const activeDocs = filteredDocs.filter(d => d.status !== 'Đã hoàn thành').length;
   const presentStaff = appData.staff.filter(s => s.attendance === 'Có mặt' || s.attendance === 'Đi hiện trường').length;
   const volumes = appData.contractVolumes || [];
 
-  // Lọc nhật ký đến thời điểm chốt báo cáo để tự động tổng hợp toàn bộ Kiến nghị
-  const diariesUpToDate = appData.diaries.filter(d => !d.date || d.date <= reportDate);
+  // Lọc nhật ký trong kỳ báo cáo (Thứ Ba tuần này -> Thứ Ba tuần sau)
+  const diariesUpToDate = appData.diaries.filter(d => isInReportRange(d.date));
   const recGroups = [
     { key: 'technical', label: '1. Kiến nghị về kỹ thuật nhà thầu' },
     { key: 'workers', label: '2. Kiến nghị về công nhân' },
@@ -1430,19 +1475,24 @@ function renderDocsView() {
       });
     return { ...g, items };
   });
-  const generalRecs = (appData.generalRecommendations || []).filter(r => !r.date || r.date <= reportDate);
+  const generalRecs = (appData.generalRecommendations || []).filter(r => isInReportRange(r.date));
   const totalRecCount = groupedRecs.reduce((sum, g) => sum + g.items.length, 0) + generalRecs.length;
 
   return `
     <div class="report-summary-box" style="margin-bottom:20px;">
-      <div class="card-header" style="margin-bottom:10px;">
+      <div class="card-header" style="margin-bottom:10px;align-items:flex-start;">
         <div>
-          <h3 class="card-title">BÁO CÁO TỔNG HỢP TƯ VẤN GIÁM SÁT — ${escapeHtml(appData.project.name)}</h3>
-          <p style="font-size:12.5px;color:#64748b;">Tổng hợp tự động khối lượng lũy kế, kiến nghị từ nhật ký và công văn tính đến ngày <strong>${formatDateVN(reportDate)}</strong></p>
+          <h3 class="card-title">BÁO CÁO TUẦN TƯ VẤN GIÁM SÁT — ${escapeHtml(appData.project.name)}</h3>
+          <p style="font-size:12.5px;color:#64748b;">Kỳ báo cáo (Thứ 3 → Thứ 3): từ <strong>${formatDateVN(reportFromDate)}</strong> đến <strong>${formatDateVN(reportToDate)}</strong></p>
         </div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;" class="no-print">
-          <label style="font-size:12.5px;color:#475569;font-weight:600;">Chốt đến ngày:</label>
-          <input class="input" type="date" style="padding:6px 10px;font-size:12.5px;" value="${reportDate}" onchange="viewFilters.reportAsOfDate=this.value;renderCurrentView()" />
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;" class="no-print">
+          <button class="btn btn-xs btn-outline" onclick="shiftReportWeek(-7)" title="Lùi 1 tuần (T3 → T3)">◀ Tuần trước</button>
+          <span style="font-size:12px;color:#475569;font-weight:600;">Từ:</span>
+          <input class="input" type="date" style="padding:5px 8px;font-size:12px;" value="${reportFromDate}" onchange="viewFilters.reportFromDate=this.value;renderCurrentView()" />
+          <span style="font-size:12px;color:#475569;font-weight:600;">Đến:</span>
+          <input class="input" type="date" style="padding:5px 8px;font-size:12px;" value="${reportToDate}" onchange="viewFilters.reportToDate=this.value;renderCurrentView()" />
+          <button class="btn btn-xs btn-outline" onclick="shiftReportWeek(7)" title="Tiến 1 tuần (T3 → T3)">Tuần sau ▶</button>
+          <button class="btn btn-xs btn-outline" style="color:var(--primary);border-color:#bfdbfe;" onclick="resetReportToCurrentTuesdayWeek()">Tuần này (T3→T3)</button>
           <button class="btn btn-sm btn-outline" onclick="exportSummaryCSV()">⬇ Xuất Excel (CSV)</button>
           <button class="btn btn-sm btn-primary" onclick="window.print()">🖨 In / Lưu PDF</button>
         </div>
@@ -1507,7 +1557,7 @@ function renderDocsView() {
       <!-- PHẦN II: TỔNG HỢP KIẾN NGHỊ (2 CỘT: NHẬT KÝ TVGS & KIẾN NGHỊ CHUNG) -->
       <div class="card" style="margin-top:16px;">
         <div class="card-header">
-          <h4 class="card-title">II. Tổng hợp Kiến nghị (đến ${formatDateVN(reportDate)})</h4>
+          <h4 class="card-title">II. Tổng hợp Kiến nghị (${formatDateVN(reportFromDate)} → ${formatDateVN(reportToDate)})</h4>
           <span class="badge badge-warning">${totalRecCount} kiến nghị</span>
         </div>
 
@@ -1516,7 +1566,7 @@ function renderDocsView() {
           <div style="background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:14px;">
             <div class="card-header" style="margin-bottom:10px;">
               <h5 style="font-size:13.5px;font-weight:700;color:#0f172a;">1. Kiến nghị từ Nhật ký Tư vấn giám sát</h5>
-              <span class="badge badge-info">${diariesUpToDate.length} ca trực</span>
+              <span class="badge badge-info">${diariesUpToDate.length} nhật ký</span>
             </div>
             <div style="display:flex;flex-direction:column;gap:10px;">
               ${groupedRecs.map(g => `
@@ -1578,7 +1628,7 @@ function renderDocsView() {
 
     <div class="card">
       <div class="card-header">
-        <h4 class="card-title">III. Danh mục Công văn TVGS (đến ${formatDateVN(reportDate)})</h4>
+        <h4 class="card-title">III. Danh mục Công văn TVGS (${formatDateVN(reportFromDate)} → ${formatDateVN(reportToDate)})</h4>
       </div>
       <div class="table-wrap">
         <table>
@@ -1784,9 +1834,11 @@ function submitAddVolumeForm(e, volId) {
 }
 
 function openTexoAiModal() {
-  const reportDate = viewFilters.reportAsOfDate || todayISO();
+  const defaultRange = getTuesdayReportRange();
+  const reportFromDate = viewFilters.reportFromDate || defaultRange.from;
+  const reportToDate = viewFilters.reportToDate || defaultRange.to;
   const autoBullets = appData.diaries
-    .filter(d => !d.date || d.date <= reportDate)
+    .filter(d => d.date && d.date >= reportFromDate && d.date <= reportToDate)
     .slice(0, 3)
     .map(d => {
       const r = d.recommendations || {};
@@ -1932,12 +1984,15 @@ function submitDocForm(e) {
 }
 
 function exportSummaryCSV() {
-  const reportDate = viewFilters.reportAsOfDate || todayISO();
+  const defaultRange = getTuesdayReportRange();
+  const reportFromDate = viewFilters.reportFromDate || defaultRange.from;
+  const reportToDate = viewFilters.reportToDate || defaultRange.to;
   const volumes = appData.contractVolumes || [];
-  const diariesUpToDate = appData.diaries.filter(d => !d.date || d.date <= reportDate);
+  const diariesInPeriod = appData.diaries.filter(d => d.date && d.date >= reportFromDate && d.date <= reportToDate);
+  const generalRecs = (appData.generalRecommendations || []).filter(r => r.date && r.date >= reportFromDate && r.date <= reportToDate);
 
   const rows = [
-    ['BÁO CÁO TỔNG HỢP TVGS - DỰ ÁN 94 LÒ ĐÚC', `Tính đến ngày: ${formatDateVN(reportDate)}`],
+    ['BÁO CÁO TUẦN TVGS - DỰ ÁN 94 LÒ ĐÚC', `Kỳ báo cáo: ${formatDateVN(reportFromDate)} đến ${formatDateVN(reportToDate)}`],
     [],
     ['I. KHỐI LƯỢNG THI CÔNG LŨY KẾ SO VỚI HỢP ĐỒNG'],
     ['Hạng mục thi công', 'ĐVT', 'Thực hiện mới nhất', 'Lũy kế thực hiện', 'Tổng theo Hợp đồng', 'Tỷ lệ hoàn thành (%)'],
@@ -1946,22 +2001,27 @@ function exportSummaryCSV() {
       return [v.name, v.unit, v.recentQty, v.cumulativeQty, v.contractQty, pct];
     }),
     [],
-    ['II. TỔNG HỢP KIẾN NGHỊ TỪ NHẬT KÝ GIÁM SÁT'],
-    ['Ngày', 'Ca trực', 'Kỹ sư trực', 'Hạng mục / Vị trí', 'KN Kỹ thuật nhà thầu', 'KN Công nhân', 'KN Vật tư', 'KN Máy móc thiết bị'],
-    ...diariesUpToDate.map(d => {
+    ['II.1. TỔNG HỢP KIẾN NGHỊ TỪ NHẬT KÝ GIÁM SÁT'],
+    ['Ngày', 'Kỹ sư trực', 'Hạng mục / Vị trí', 'KN Kỹ thuật nhà thầu', 'KN Công nhân', 'KN Vật tư', 'KN Máy móc thiết bị'],
+    ...diariesInPeriod.map(d => {
       const r = d.recommendations || {};
-      return [d.date, d.shift || '', d.author, `${d.workItem || ''} (${d.location || ''})`, r.technical || '', r.workers || '', r.materials || '', r.equipment || ''];
-    })
+      const workerRatio = (d.workers > 0 || d.workersRequired > 0) ? `[${d.workers || 0}/${d.workersRequired || 0}] ` : '';
+      return [d.date, d.author, `${d.workItem || ''} (${d.location || ''})`, r.technical || '', (workerRatio + (r.workers || '')).trim(), r.materials || '', r.equipment || ''];
+    }),
+    [],
+    ['II.2. KIẾN NGHỊ CHUNG CỦA CÁC THÀNH VIÊN TRONG ĐOÀN'],
+    ['Ngày', 'Thành viên', 'Nội dung kiến nghị'],
+    ...generalRecs.map(r => [r.date, r.author, r.content])
   ];
   const csvContent = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `BaoCao_TongHop_TVGS_94LoDuc_${reportDate}.csv`;
+  a.download = `BaoCao_Tuan_TVGS_94LoDuc_${reportFromDate}_den_${reportToDate}.csv`;
   a.click();
   URL.revokeObjectURL(url);
-  showToast('Đã xuất Báo cáo tổng hợp (Khối lượng lũy kế + Kiến nghị) ra Excel/CSV.');
+  showToast(`Đã xuất Báo cáo tuần (${formatDateVN(reportFromDate)} → ${formatDateVN(reportToDate)}) ra Excel/CSV.`);
 }
 
 // ==========================================
