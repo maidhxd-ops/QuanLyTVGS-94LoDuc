@@ -476,7 +476,7 @@ function renderDiaryView() {
     <div class="item-list">
       ${filtered.length === 0 ? '<div class="card empty-state">Không tìm thấy bản ghi nhật ký nào phù hợp.</div>' : filtered.map(d => {
         const rec = d.recommendations || {};
-        const hasRec = rec.technical || rec.workers || rec.materials || rec.equipment;
+        const hasRec = rec.technical || rec.workers || rec.materials || rec.equipment || d.workers > 0 || d.workersRequired > 0;
         return `
           <div class="diary-card">
             <div class="item-header">
@@ -538,8 +538,7 @@ function renderDiaryView() {
             <div class="item-actions">
               <span style="font-size:12px;color:#94a3b8;">Lưu trữ nội bộ đoàn TVGS</span>
               <div style="display:flex;gap:8px;">
-                <button class="btn btn-xs btn-outline" onclick="window.print()">In biên bản</button>
-                ${hasPermission('manage_docs') ? `<button class="btn btn-xs btn-danger-outline" onclick="deleteDiary('${d.id}')">Xóa</button>` : ''}
+                <button class="btn btn-xs btn-outline" onclick="openDiaryModal('${d.id}')">✏️ Sửa nhật ký</button>
               </div>
             </div>
           </div>
@@ -558,47 +557,55 @@ function toggleDiaryMetaBox() {
   btn.textContent = isHidden ? '▲ Thu gọn thông tin chung' : '⚙ Thông tin ca trực (Kết cấu • Nhà thầu Delta • Cọc & Tường vây) ▾';
 }
 
-function openDiaryModal() {
+function openDiaryModal(editId) {
   if (!hasPermission('create_diary')) {
-    showToast('Vai trò Thư ký chỉ xem nhật ký, không có quyền tạo nhật ký hiện trường.');
+    showToast('Vai trò Thư ký chỉ xem nhật ký, không có quyền tạo/sửa nhật ký hiện trường.');
     return;
   }
-  openModal('Nhập nhật ký giám sát theo ca trực', `
-    <form onsubmit="submitDiaryForm(event)">
+  const existing = editId ? (appData.diaries || []).find(d => d.id === editId) : null;
+  const rec = (existing && existing.recommendations) || {};
+  const dDate = (existing && existing.date) || todayISO();
+  const dShift = (existing && existing.shift) || 'Ca sáng (07:30 - 11:30)';
+  const dDisc = (existing && existing.discipline) || 'Kết cấu';
+  const dContractor = (existing && existing.contractor) || 'Nhà thầu Delta';
+  const dWorkItem = (existing && existing.workItem) || 'Cọc khoan nhồi và Tường vây';
+
+  openModal(existing ? `Sửa nhật ký ca trực — ${existing.id}` : 'Nhập nhật ký giám sát theo ca trực', `
+    <form onsubmit="submitDiaryForm(event, '${existing ? existing.id : ''}')">
       <div style="margin-bottom:12px;">
         <button type="button" id="diaryMetaToggleBtn" class="btn btn-outline btn-sm" style="width:100%;justify-content:space-between;background:#f8fafc;font-size:12.5px;color:#334155;" onclick="toggleDiaryMetaBox()">
-          ⚙ Thông tin ca trực (Kết cấu • Nhà thầu Delta • Cọc & Tường vây) ▾
+          ⚙ Thông tin ca trực (${escapeHtml(dDisc)} • ${escapeHtml(dContractor)} • ${escapeHtml(dWorkItem)}) ▾
         </button>
         <div id="diaryMetaCollapse" class="form-grid" style="display:none;margin-top:10px;padding:12px;background:#f8fafc;border:1px solid var(--border);border-radius:8px;">
           <div class="form-group">
             <label class="form-label">Ngày ghi nhận</label>
-            <input class="input" type="date" name="date" value="${todayISO()}" />
+            <input class="input" type="date" name="date" value="${escapeHtml(dDate)}" />
           </div>
           <div class="form-group">
             <label class="form-label">Ca trực</label>
             <select class="select" name="shift">
-              <option value="Ca sáng (07:30 - 11:30)">Ca sáng (07:30 - 11:30)</option>
-              <option value="Ca chiều (13:30 - 17:30)">Ca chiều (13:30 - 17:30)</option>
-              <option value="Ca đêm (18:00 - 22:00)">Ca đêm (18:00 - 22:00)</option>
-              <option value="Cả ngày (07:30 - 17:30)">Cả ngày (07:30 - 17:30)</option>
+              <option value="Ca sáng (07:30 - 11:30)" ${dShift === 'Ca sáng (07:30 - 11:30)' ? 'selected' : ''}>Ca sáng (07:30 - 11:30)</option>
+              <option value="Ca chiều (13:30 - 17:30)" ${dShift === 'Ca chiều (13:30 - 17:30)' ? 'selected' : ''}>Ca chiều (13:30 - 17:30)</option>
+              <option value="Ca đêm (18:00 - 22:00)" ${dShift === 'Ca đêm (18:00 - 22:00)' ? 'selected' : ''}>Ca đêm (18:00 - 22:00)</option>
+              <option value="Cả ngày (07:30 - 17:30)" ${dShift === 'Cả ngày (07:30 - 17:30)' ? 'selected' : ''}>Cả ngày (07:30 - 17:30)</option>
             </select>
           </div>
           <div class="form-group">
             <label class="form-label">Bộ môn giám sát</label>
             <select class="select" name="discipline">
-              <option value="Kết cấu" selected>Kết cấu</option>
-              <option value="Kiến trúc">Kiến trúc</option>
-              <option value="MEP">MEP</option>
-              <option value="An toàn (HSE)">An toàn (HSE)</option>
+              <option value="Kết cấu" ${dDisc === 'Kết cấu' ? 'selected' : ''}>Kết cấu</option>
+              <option value="Kiến trúc" ${dDisc === 'Kiến trúc' ? 'selected' : ''}>Kiến trúc</option>
+              <option value="MEP" ${dDisc === 'MEP' ? 'selected' : ''}>MEP</option>
+              <option value="An toàn (HSE)" ${dDisc === 'An toàn (HSE)' ? 'selected' : ''}>An toàn (HSE)</option>
             </select>
           </div>
           <div class="form-group">
             <label class="form-label">Nhà thầu thi công</label>
-            <input class="input" type="text" name="contractor" value="Nhà thầu Delta" />
+            <input class="input" type="text" name="contractor" value="${escapeHtml(dContractor)}" />
           </div>
           <div class="form-group full" style="margin-bottom:0;">
             <label class="form-label">Hạng mục thi công</label>
-            <input class="input" type="text" name="workItem" value="Cọc khoan nhồi và Tường vây" list="workItemDefaults" />
+            <input class="input" type="text" name="workItem" value="${escapeHtml(dWorkItem)}" list="workItemDefaults" />
             <datalist id="workItemDefaults">
               <option value="Cọc khoan nhồi và Tường vây"></option>
               <option value="Cọc khoan nhồi"></option>
@@ -613,67 +620,74 @@ function openDiaryModal() {
       <div class="form-grid">
         <div class="form-group full">
           <label class="form-label">1. Diễn biến & Khối lượng thi công</label>
-          <textarea class="textarea" style="min-height:95px;" name="summary" placeholder="Ghi nhận diễn biến thi công, vị trí và khối lượng thực hiện trong ca trực..."></textarea>
+          <textarea class="textarea" style="min-height:95px;" name="summary" placeholder="Ghi nhận diễn biến thi công, vị trí và khối lượng thực hiện trong ca trực...">${escapeHtml(existing ? existing.summary : '')}</textarea>
         </div>
 
         <div class="form-section-title">2. Kiến nghị của Kỹ sư TVGS</div>
 
         <div class="form-group full">
           <label class="form-label">Kiến nghị về kỹ thuật nhà thầu</label>
-          <textarea class="textarea" style="min-height:56px;" name="recTechnical" placeholder="Tuân thủ bản vẽ, biện pháp thi công, nghiệm thu, chất lượng..."></textarea>
+          <textarea class="textarea" style="min-height:56px;" name="recTechnical" placeholder="Tuân thủ bản vẽ, biện pháp thi công, nghiệm thu, chất lượng...">${escapeHtml(rec.technical || '')}</textarea>
         </div>
         <div class="form-group">
           <label class="form-label">Số công nhân thực tế</label>
-          <input class="input" type="number" min="0" name="workersActual" placeholder="VD: 35" />
+          <input class="input" type="number" min="0" name="workersActual" value="${existing && existing.workers ? existing.workers : ''}" placeholder="VD: 35" />
         </div>
         <div class="form-group">
           <label class="form-label">Số công nhân yêu cầu</label>
-          <input class="input" type="number" min="0" name="workersRequired" placeholder="VD: 50" />
+          <input class="input" type="number" min="0" name="workersRequired" value="${existing && existing.workersRequired ? existing.workersRequired : ''}" placeholder="VD: 50" />
         </div>
         <div class="form-group full">
           <label class="form-label">Kiến nghị về công nhân</label>
-          <textarea class="textarea" style="min-height:56px;" name="recWorkers" placeholder="Quân số, tay nghề, kỷ luật, bảo hộ & an toàn lao động..."></textarea>
+          <textarea class="textarea" style="min-height:56px;" name="recWorkers" placeholder="Quân số, tay nghề, kỷ luật, bảo hộ & an toàn lao động...">${escapeHtml(rec.workers || '')}</textarea>
         </div>
         <div class="form-group full">
           <label class="form-label">Kiến nghị về vật tư</label>
-          <textarea class="textarea" style="min-height:56px;" name="recMaterials" placeholder="Chủng loại, chứng chỉ CO/CQ, tập kết & bảo quản vật tư..."></textarea>
+          <textarea class="textarea" style="min-height:56px;" name="recMaterials" placeholder="Chủng loại, chứng chỉ CO/CQ, tập kết & bảo quản vật tư...">${escapeHtml(rec.materials || '')}</textarea>
         </div>
         <div class="form-group full">
           <label class="form-label">Kiến nghị về máy móc thiết bị của nhà thầu</label>
-          <textarea class="textarea" style="min-height:56px;" name="recEquipment" placeholder="Tình trạng vận hành, kiểm định an toàn, đáp ứng tiến độ..."></textarea>
+          <textarea class="textarea" style="min-height:56px;" name="recEquipment" placeholder="Tình trạng vận hành, kiểm định an toàn, đáp ứng tiến độ...">${escapeHtml(rec.equipment || '')}</textarea>
         </div>
 
         <div class="form-group full">
           <label class="form-label">Đính kèm ảnh hiện trường hoặc file (Ảnh, PDF, Word, Excel — tùy chọn)</label>
           <input class="input" type="file" id="diaryImageInput" accept="image/*,.pdf,.doc,.docx,.xlsx,.xls" />
+          ${existing && (existing.image || existing.attachmentName) ? `<small style="color:#64748b;">Đang giữ file/ảnh cũ (${escapeHtml(existing.attachmentName || 'ảnh hiện trường')}). Chọn file mới nếu muốn thay thế.</small>` : ''}
         </div>
       </div>
-      <div class="form-actions">
-        <button type="button" class="btn btn-outline" onclick="closeModal()">Hủy</button>
-        <button type="submit" class="btn btn-primary">Lưu nhật ký ca trực</button>
+      <div class="form-actions" style="justify-content:space-between;">
+        <div>
+          ${existing && hasPermission('manage_docs') ? `<button type="button" class="btn btn-xs btn-danger-outline" onclick="closeModal();deleteDiary('${existing.id}')">Xóa nhật ký</button>` : ''}
+        </div>
+        <div style="display:flex;gap:10px;">
+          <button type="button" class="btn btn-outline" onclick="closeModal()">Hủy</button>
+          <button type="submit" class="btn btn-primary">${existing ? 'Lưu thay đổi' : 'Lưu nhật ký ca trực'}</button>
+        </div>
       </div>
     </form>
   `);
 }
 
-function submitDiaryForm(e) {
+function submitDiaryForm(e, editId) {
   e.preventDefault();
   const fd = new FormData(e.target);
   const fileInput = document.getElementById('diaryImageInput');
-  const saveRecord = (imgData, fileData, fileName) => {
+  const existing = editId ? (appData.diaries || []).find(d => d.id === editId) : null;
+
+  const saveRecord = (imgData, fileData, fileName, hasNewFile) => {
     const dateVal = fd.get('date') || todayISO();
-    const newItem = {
-      id: `NK-${dateVal.replace(/-/g, '')}-${String(appData.diaries.length + 1).padStart(2, '0')}`,
+    const updatedFields = {
       date: dateVal,
       shift: fd.get('shift') || 'Cả ngày',
-      weather: fd.get('weather') || 'Chưa ghi nhận',
+      weather: fd.get('weather') || (existing ? existing.weather : 'Chưa ghi nhận'),
       discipline: fd.get('discipline') || 'Kết cấu',
       contractor: fd.get('contractor') || 'Nhà thầu Delta',
       workItem: fd.get('workItem') || 'Cọc khoan nhồi và Tường vây',
-      location: fd.get('location') || '',
+      location: fd.get('location') || (existing ? existing.location : ''),
       workers: Number(fd.get('workersActual')) || 0,
       workersRequired: Number(fd.get('workersRequired')) || 0,
-      equipment: fd.get('equipment') || '',
+      equipment: fd.get('equipment') || (existing ? existing.equipment : ''),
       summary: fd.get('summary') || '',
       recommendations: {
         technical: fd.get('recTechnical'),
@@ -681,26 +695,39 @@ function submitDiaryForm(e) {
         materials: fd.get('recMaterials'),
         equipment: fd.get('recEquipment')
       },
-      author: getCurrentRole().name,
-      image: imgData || '',
-      attachmentName: fileName || '',
-      attachmentData: fileData || ''
+      image: hasNewFile ? (imgData || '') : (existing ? existing.image || '' : ''),
+      attachmentName: hasNewFile ? (fileName || '') : (existing ? existing.attachmentName || '' : ''),
+      attachmentData: hasNewFile ? (fileData || '') : (existing ? existing.attachmentData || '' : '')
     };
-    appData.diaries.unshift(newItem);
-    saveAppData(appData);
-    closeModal();
-    showToast('Đã lưu nhật ký giám sát ca trực!');
-    renderCurrentView();
+
+    if (existing) {
+      Object.assign(existing, updatedFields);
+      saveAppData(appData);
+      closeModal();
+      showToast(`Đã cập nhật nhật ký ${existing.id}!`);
+      renderCurrentView();
+    } else {
+      const newItem = {
+        id: `NK-${dateVal.replace(/-/g, '')}-${String(appData.diaries.length + 1).padStart(2, '0')}`,
+        author: getCurrentRole().name,
+        ...updatedFields
+      };
+      appData.diaries.unshift(newItem);
+      saveAppData(appData);
+      closeModal();
+      showToast('Đã lưu nhật ký giám sát ca trực!');
+      renderCurrentView();
+    }
   };
 
   if (fileInput && fileInput.files && fileInput.files[0]) {
     const f = fileInput.files[0];
     readAttachmentFile(f, (dataUrl, isImg) => {
-      if (isImg) saveRecord(dataUrl, '', f.name);
-      else saveRecord('', dataUrl, f.name);
+      if (isImg) saveRecord(dataUrl, '', f.name, true);
+      else saveRecord('', dataUrl, f.name, true);
     });
   } else {
-    saveRecord('', '', '');
+    saveRecord('', '', '', false);
   }
 }
 
