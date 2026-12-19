@@ -458,11 +458,11 @@ function openDiaryModal() {
       <div class="form-grid">
         <div class="form-group">
           <label class="form-label">Ngày ghi nhận</label>
-          <input class="input" type="date" name="date" value="${todayISO()}" required />
+          <input class="input" type="date" name="date" value="${todayISO()}" />
         </div>
         <div class="form-group">
           <label class="form-label">Ca trực</label>
-          <select class="select" name="shift" required>
+          <select class="select" name="shift">
             <option value="Ca sáng (07:30 - 11:30)">Ca sáng (07:30 - 11:30)</option>
             <option value="Ca chiều (13:30 - 17:30)">Ca chiều (13:30 - 17:30)</option>
             <option value="Ca đêm (18:00 - 22:00)">Ca đêm (18:00 - 22:00)</option>
@@ -471,7 +471,7 @@ function openDiaryModal() {
         </div>
         <div class="form-group">
           <label class="form-label">Bộ môn giám sát</label>
-          <select class="select" name="discipline" required>
+          <select class="select" name="discipline">
             <option value="Kết cấu">Kết cấu</option>
             <option value="Kiến trúc">Kiến trúc</option>
             <option value="MEP">MEP</option>
@@ -480,26 +480,26 @@ function openDiaryModal() {
         </div>
         <div class="form-group">
           <label class="form-label">Thời tiết & Nhiệt độ</label>
-          <input class="input" type="text" name="weather" value="Nắng nhẹ, 23°C" required />
+          <input class="input" type="text" name="weather" placeholder="VD: Nắng nhẹ, 23°C" />
         </div>
         <div class="form-group">
           <label class="form-label">Nhà thầu thi công</label>
-          <input class="input" type="text" name="contractor" value="Tổng thầu Coteccons" required />
+          <input class="input" type="text" name="contractor" placeholder="VD: Tên nhà thầu..." />
         </div>
         <div class="form-group">
           <label class="form-label">Số lượng công nhân</label>
-          <input class="input" type="number" name="workers" min="0" value="50" required />
+          <input class="input" type="number" name="workers" min="0" placeholder="VD: 50" />
         </div>
 
-        <div class="form-section-title">1. Thông tin thi công trong ca trực</div>
+        <div class="form-section-title">1. Thông tin thi công trong ca trực (nhập các mục cần ghi nhận)</div>
 
         <div class="form-group full">
           <label class="form-label">Hạng mục thi công (Hạng mục nào?)</label>
-          <input class="input" type="text" name="workItem" placeholder="VD: Lắp dựng cốt thép dầm sàn / Xây tường ngăn / Lắp ống PCCC..." required />
+          <input class="input" type="text" name="workItem" placeholder="VD: Lắp dựng cốt thép dầm sàn / Xây tường ngăn / Lắp ống PCCC..." />
         </div>
         <div class="form-group full">
           <label class="form-label">Vị trí thi công (Ở đâu?)</label>
-          <input class="input" type="text" name="location" placeholder="VD: Tầng 12 - Trục A-F, Tầng hầm B1 khu B..." required />
+          <input class="input" type="text" name="location" placeholder="VD: Tầng 12 - Trục A-F, Tầng hầm B1 khu B..." />
         </div>
         <div class="form-group full">
           <label class="form-label">Máy móc, thiết bị đang hoạt động</label>
@@ -507,7 +507,7 @@ function openDiaryModal() {
         </div>
         <div class="form-group full">
           <label class="form-label">Diễn biến & Khối lượng thi công</label>
-          <textarea class="textarea" name="summary" placeholder="Mô tả chi tiết tiến độ, khối lượng công việc nhà thầu thực hiện trong ca..." required></textarea>
+          <textarea class="textarea" name="summary" placeholder="Mô tả chi tiết tiến độ, khối lượng công việc nhà thầu thực hiện trong ca..."></textarea>
         </div>
 
         <div class="form-section-title">2. Kiến nghị của Kỹ sư TVGS</div>
@@ -547,18 +547,19 @@ function submitDiaryForm(e) {
   const fd = new FormData(e.target);
   const fileInput = document.getElementById('diaryImageInput');
   const saveRecord = (imgData) => {
+    const dateVal = fd.get('date') || todayISO();
     const newItem = {
-      id: `NK-${fd.get('date').replace(/-/g, '')}-${String(appData.diaries.length + 1).padStart(2, '0')}`,
-      date: fd.get('date'),
-      shift: fd.get('shift'),
-      weather: fd.get('weather'),
-      discipline: fd.get('discipline'),
-      contractor: fd.get('contractor'),
-      workItem: fd.get('workItem'),
-      location: fd.get('location'),
+      id: `NK-${dateVal.replace(/-/g, '')}-${String(appData.diaries.length + 1).padStart(2, '0')}`,
+      date: dateVal,
+      shift: fd.get('shift') || 'Cả ngày',
+      weather: fd.get('weather') || 'Chưa ghi nhận',
+      discipline: fd.get('discipline') || 'Chung',
+      contractor: fd.get('contractor') || 'Chưa ghi nhận',
+      workItem: fd.get('workItem') || '',
+      location: fd.get('location') || '',
       workers: Number(fd.get('workers')) || 0,
-      equipment: fd.get('equipment'),
-      summary: fd.get('summary'),
+      equipment: fd.get('equipment') || '',
+      summary: fd.get('summary') || '',
       recommendations: {
         technical: fd.get('recTechnical'),
         workers: fd.get('recWorkers'),
