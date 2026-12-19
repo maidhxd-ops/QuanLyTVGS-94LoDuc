@@ -1757,18 +1757,23 @@ function renderScheduleView() {
 }
 
 function openScheduleModal() {
+  const savedGeminiKey = localStorage.getItem('tvgs_gemini_api_key') || '';
   openModal('Thêm mốc tiến độ / Upload file mềm', `
     <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:14px;margin-bottom:16px;">
       <div style="font-weight:700;color:#92400e;font-size:13.5px;margin-bottom:4px;">
-        📤 Tự động nạp mốc tiến độ từ File mềm (Không cần nhập tay)
+        📤 Tự động nạp mốc tiến độ từ File mềm (Excel / CSV / PDF / Ảnh)
       </div>
       <p style="font-size:12px;color:#78350f;margin-bottom:10px;">
-        Hỗ trợ tải lên file <strong>Excel (.xlsx, .xls)</strong>, <strong>CSV (.csv)</strong> hoặc file tiến độ được duyệt (<strong>.pdf, .mpp</strong>) để hệ thống tự động đọc và thêm các mốc tiến độ vào bảng.
+        Hỗ trợ <strong>Excel (.xlsx, .xls)</strong>, <strong>CSV</strong>, và bóc tách <strong>PDF / Ảnh chụp bảng tiến độ</strong> bằng <strong>AI Gemini</strong> (đọc được cả PDF scan & biểu đồ Gantt).
       </p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-        <input class="input" type="file" id="scheduleFileUpload" accept=".xlsx,.xls,.csv,.pdf,.mpp,.txt" style="flex:1;min-width:200px;padding:6px 8px;font-size:12.5px;" />
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">
+        <input class="input" type="file" id="scheduleFileUpload" accept=".xlsx,.xls,.csv,.pdf,.png,.jpg,.jpeg,.mpp,.txt" style="flex:1;min-width:200px;padding:6px 8px;font-size:12.5px;" />
         <button type="button" class="btn btn-accent btn-sm" onclick="handleScheduleFileUpload()">✨ Đọc & Nạp mốc</button>
         <button type="button" class="btn btn-outline btn-xs" onclick="downloadScheduleTemplate()">⬇ Tải file mẫu CSV</button>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        <input class="input" type="password" id="geminiApiKeyInput" value="${escapeHtml(savedGeminiKey)}" placeholder="Dán Gemini API Key của bạn (lưu riêng trên máy để đọc PDF bằng AI)..." style="flex:1;min-width:200px;padding:5px 8px;font-size:12px;" onchange="localStorage.setItem('tvgs_gemini_api_key', this.value.trim())" />
+        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="font-size:11.5px;color:#2563eb;text-decoration:underline;white-space:nowrap;">Lấy Key miễn phí ↗</a>
       </div>
       <div id="scheduleUploadStatus" style="font-size:12px;margin-top:8px;color:#059669;font-weight:600;"></div>
     </div>
@@ -1956,8 +1961,24 @@ function handleScheduleFileUpload() {
       }
     };
     reader.readAsArrayBuffer(file);
+  } else if (ext === 'pdf' || ext === 'png' || ext === 'jpg' || ext === 'jpeg') {
+    const keyInput = document.getElementById('geminiApiKeyInput');
+    const apiKey = (keyInput ? keyInput.value.trim() : '') || (localStorage.getItem('tvgs_gemini_api_key') || '').trim();
+    if (apiKey) {
+      localStorage.setItem('tvgs_gemini_api_key', apiKey);
+      statusEl.style.color = '#2563eb';
+      statusEl.textContent = '✨ Đang gửi file sang AI Gemini để bóc tách chi tiết các mốc tiến độ...';
+      extractScheduleWithGemini(file, apiKey, statusEl);
+    } else if (ext === 'pdf' && typeof pdfjsLib !== 'undefined') {
+      statusEl.style.color = '#b45309';
+      statusEl.textContent = '⏳ Chưa nhập Gemini API Key — đang thử đọc chữ PDF cơ bản bằng PDF.js...';
+      extractScheduleFromPDF(file, statusEl);
+    } else {
+      statusEl.style.color = '#dc2626';
+      statusEl.textContent = 'Vui lòng dán Gemini API Key ở ô bên trên để AI đọc file ảnh/PDF tiến độ.';
+    }
   } else {
-    // PDF / MPP hoặc Excel khi offline không có SheetJS: tạo mốc tham chiếu tự động từ file đã duyệt
+    // MPP hoặc trường hợp offline
     if (!appData.contractorSchedules) appData.contractorSchedules = [];
     appData.contractorSchedules.unshift({
       id: `TD-${String(appData.contractorSchedules.length + 1).padStart(2, '0')}`,
@@ -1969,12 +1990,211 @@ function handleScheduleFileUpload() {
       actualPct: 0,
       varianceDays: 0,
       status: 'Đúng tiến độ',
-      note: `Đã đính kèm file tiến độ được duyệt (${file.name}). Để tự động tách nhiều dòng, ưu tiên tải định dạng Excel (.xlsx) hoặc CSV.`
+      note: `Đã đính kèm file tiến độ được duyệt (${file.name}).`
     });
     saveAppData(appData);
     closeModal();
     showToast(`Đã ghi nhận file tiến độ "${file.name}" vào bảng tiến độ dự án.`);
     renderCurrentView();
+  }
+}
+
+function normalizeShortDate(str) {
+  const s = String(str || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const m4 = s.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})$/);
+  if (m4) return `${m4[3]}-${m4[2].padStart(2, '0')}-${m4[1].padStart(2, '0')}`;
+  const m2 = s.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{2})$/);
+  if (m2) return `20${m2[3]}-${m2[2].padStart(2, '0')}-${m2[1].padStart(2, '0')}`;
+  return todayISO();
+}
+
+async function extractScheduleWithGemini(file, apiKey, statusEl) {
+  try {
+    const base64Data = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(',')[1]);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+
+    const mimeType = file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
+    const promptText = `Bạn là kỹ sư tư vấn giám sát xây dựng. Hãy đọc tài liệu tiến độ thi công đính kèm và bóc tách TẤT CẢ các hạng mục / mốc tiến độ chi tiết thành một mảng JSON hợp lệ (chỉ trả về JSON array thuần, không kèm markdown hay giải thích).
+Mỗi phần tử trong mảng gồm đúng các khóa sau:
+- "contractor": tên nhà thầu (nếu không rõ ghi "Tổng thầu")
+- "packageName": tên hạng mục / công việc thi công cụ thể
+- "startDate": ngày bắt đầu định dạng YYYY-MM-DD (nếu không rõ ghi "${todayISO()}")
+- "endDate": ngày kết thúc định dạng YYYY-MM-DD (nếu không rõ ghi "${todayISO()}")
+- "plannedPct": số nguyên 0-100 (% kế hoạch, nếu không có ghi 0)
+- "actualPct": số nguyên 0-100 (% thực tế, nếu không có ghi 0)
+- "varianceDays": số nguyên ngày chênh lệch (âm là chậm, dương là sớm, mặc định 0)
+- "status": một trong 4 giá trị: "Đúng tiến độ", "Nguy cơ chậm", "Chậm tiến độ", "Hoàn thành"
+- "note": ghi chú ngắn nếu có (hoặc "Trích xuất bởi AI Gemini từ ${file.name}")`;
+
+    const resp = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { text: promptText },
+              { inline_data: { mime_type: mimeType, data: base64Data } }
+            ]
+          }],
+          generationConfig: {
+            temperature: 0.1,
+            responseMimeType: 'application/json'
+          }
+        })
+      }
+    );
+
+    const data = await resp.json();
+    if (!resp.ok) {
+      throw new Error((data && data.error && data.error.message) || `HTTP ${resp.status}`);
+    }
+
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+    const items = JSON.parse(cleaned);
+    if (!Array.isArray(items) || items.length === 0) {
+      throw new Error('AI không tìm thấy mốc tiến độ nào trong tài liệu này.');
+    }
+
+    if (!appData.contractorSchedules) appData.contractorSchedules = [];
+    for (let i = items.length - 1; i >= 0; i--) {
+      const it = items[i];
+      appData.contractorSchedules.unshift({
+        id: `TD-${String(appData.contractorSchedules.length + 1).padStart(2, '0')}`,
+        contractor: String(it.contractor || 'Tổng thầu'),
+        packageName: String(it.packageName || 'Hạng mục tiến độ'),
+        startDate: normalizeShortDate(it.startDate),
+        endDate: normalizeShortDate(it.endDate),
+        plannedPct: Math.min(100, Math.max(0, Number(it.plannedPct) || 0)),
+        actualPct: Math.min(100, Math.max(0, Number(it.actualPct) || 0)),
+        varianceDays: Number(it.varianceDays) || 0,
+        status: ['Đúng tiến độ', 'Nguy cơ chậm', 'Chậm tiến độ', 'Hoàn thành'].includes(it.status) ? it.status : 'Đúng tiến độ',
+        note: String(it.note || `Bóc tách AI Gemini từ: ${file.name}`)
+      });
+    }
+
+    saveAppData(appData);
+    closeModal();
+    showToast(`✨ AI Gemini đã bóc tách thành công ${items.length} mốc tiến độ chi tiết!`);
+    renderCurrentView();
+  } catch (err) {
+    console.warn('Lỗi Gemini API:', err);
+    statusEl.style.color = '#dc2626';
+    statusEl.textContent = 'Lỗi AI Gemini: ' + (err && err.message ? err.message : 'Kiểm tra lại Gemini API Key.');
+  }
+}
+
+async function extractScheduleFromPDF(file, statusEl) {
+  try {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const arrayBuffer = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+
+    const allLines = [];
+    const maxPages = Math.min(pdf.numPages, 25);
+    for (let p = 1; p <= maxPages; p++) {
+      const page = await pdf.getPage(p);
+      const textContent = await page.getTextContent();
+      const rowMap = new Map();
+      for (const item of textContent.items) {
+        if (!item.str || !item.str.trim()) continue;
+        const y = Math.round(item.transform[5] / 5) * 5;
+        const x = item.transform[4];
+        if (!rowMap.has(y)) rowMap.set(y, []);
+        rowMap.get(y).push({ x, text: item.str.trim() });
+      }
+      const sortedYs = Array.from(rowMap.keys()).sort((a, b) => b - a);
+      for (const y of sortedYs) {
+        const line = rowMap.get(y).sort((a, b) => a.x - b.x).map(i => i.text).join(' ').replace(/\s+/g, ' ').trim();
+        if (line.length >= 4) allLines.push(line);
+      }
+    }
+
+    if (allLines.length === 0) {
+      statusEl.style.color = '#dc2626';
+      statusEl.textContent = 'File PDF này là bản scan ảnh (không chứa chữ) nên trình duyệt chưa đọc tự động được. Bạn hãy xuất file tiến độ ra Excel (.xlsx/.csv) hoặc gửi file PDF vào khung chat để AI bóc tách giúp nhé.';
+      return;
+    }
+
+    const dateRegex = /\b(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4}|\d{4}-\d{2}-\d{2})\b/g;
+    const pctRegex = /(\d{1,3})\s*%/;
+    const headerNoise = /^(stt|id|task name|tên công việc|hạng mục|bắt đầu|kết thúc|start|finish|duration|thời gian|page\s+\d|trang\s+\d)/i;
+
+    const extracted = [];
+    let detectedContractor = 'Tổng thầu (Từ PDF tiến độ)';
+    for (const line of allLines.slice(0, 15)) {
+      const cm = line.match(/(?:nhà thầu|đơn vị thi công|contractor)\s*[:\-]\s*(.+)/i);
+      if (cm && cm[1]) {
+        detectedContractor = cm[1].trim().slice(0, 60);
+        break;
+      }
+    }
+
+    for (const line of allLines) {
+      if (headerNoise.test(line)) continue;
+      const dates = line.match(dateRegex) || [];
+      if (dates.length === 0) continue;
+
+      const pctMatch = line.match(pctRegex);
+      const actualPct = pctMatch ? Math.min(100, Number(pctMatch[1])) : 0;
+
+      // Lấy tên công việc bằng cách bỏ ngày tháng, số ngày và ký tự dư
+      let taskName = line
+        .replace(dateRegex, ' ')
+        .replace(pctRegex, ' ')
+        .replace(/\b\d+\s*(ngày|days?|d|tuần|weeks?)\b/gi, ' ')
+        .replace(/^\s*\d+[\.\)\-\s]+/, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      if (taskName.length < 4) continue;
+      if (taskName.length > 140) taskName = taskName.slice(0, 140) + '…';
+
+      const startDate = normalizeShortDate(dates[0]);
+      const endDate = dates.length >= 2 ? normalizeShortDate(dates[1]) : startDate;
+
+      extracted.push({
+        contractor: detectedContractor,
+        packageName: taskName,
+        startDate,
+        endDate,
+        plannedPct: actualPct,
+        actualPct: actualPct,
+        varianceDays: 0,
+        status: actualPct >= 100 ? 'Hoàn thành' : 'Đúng tiến độ',
+        note: `Bóc tách tự động từ PDF: ${file.name}`
+      });
+    }
+
+    if (extracted.length === 0) {
+      statusEl.style.color = '#dc2626';
+      statusEl.textContent = `Đã đọc được ${allLines.length} dòng chữ từ PDF nhưng chưa nhận diện thấy cột ngày tháng (VD: 20/12/2026). Bạn hãy tải file Excel/CSV hoặc gửi file PDF vào khung chat để mình xử lý chi tiết nhé.`;
+      return;
+    }
+
+    if (!appData.contractorSchedules) appData.contractorSchedules = [];
+    for (let i = extracted.length - 1; i >= 0; i--) {
+      const item = extracted[i];
+      appData.contractorSchedules.unshift({
+        id: `TD-${String(appData.contractorSchedules.length + 1).padStart(2, '0')}`,
+        ...item
+      });
+    }
+    saveAppData(appData);
+    closeModal();
+    showToast(`Đã bóc tách thành công ${extracted.length} mốc tiến độ chi tiết từ ${file.name}!`);
+    renderCurrentView();
+  } catch (err) {
+    console.warn('Lỗi đọc PDF:', err);
+    statusEl.style.color = '#dc2626';
+    statusEl.textContent = 'Không thể đọc file PDF này: ' + (err && err.message ? err.message : 'Lỗi định dạng');
   }
 }
 
