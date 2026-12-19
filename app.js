@@ -118,13 +118,16 @@ function updateBadges() {
 function switchView(viewName) {
   currentView = VALID_VIEWS.includes(viewName) ? viewName : 'dashboard';
   localStorage.setItem('tvgs_94loduc_view', currentView);
-  document.querySelectorAll('.nav-item').forEach(btn => {
+  document.querySelectorAll('.nav-item, .mobile-nav-item').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.view === currentView);
   });
   const meta = VIEW_META[currentView] || VIEW_META.dashboard;
   document.getElementById('pageTitle').textContent = meta.title;
   document.getElementById('pageSubtitle').textContent = meta.sub;
   toggleSidebar(false);
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  const topbar = document.querySelector('.topbar');
+  if (topbar) topbar.classList.remove('topbar-hidden');
   renderCurrentView();
 }
 
@@ -2118,7 +2121,25 @@ function initApp() {
     });
   }
 
-  // Kết nối đồng bộ dữ liệu thời gian thực với Firebase Firestore
+  // Tự động ẩn thanh tiêu đề trên điện thoại khi cuộn xuống xem nội dung
+  let lastScrollY = 0;
+  window.addEventListener('scroll', () => {
+    const topbar = document.querySelector('.topbar');
+    if (!topbar) return;
+    if (window.innerWidth > 768) {
+      topbar.classList.remove('topbar-hidden');
+      return;
+    }
+    const y = window.scrollY || 0;
+    if (y > 40 && y > lastScrollY) {
+      topbar.classList.add('topbar-hidden');
+    } else if (y <= 15 || y < lastScrollY - 12) {
+      topbar.classList.remove('topbar-hidden');
+    }
+    lastScrollY = y;
+  }, { passive: true });
+
+  // Kết nối đồng bộ dữ liệu thời gian thực với Firebase Realtime Database
   if (typeof initFirebaseSync === 'function') {
     initFirebaseSync((remoteData) => {
       appData = remoteData;
