@@ -570,12 +570,34 @@ function submitDiaryForm(e) {
   };
 
   if (fileInput && fileInput.files && fileInput.files[0]) {
-    const reader = new FileReader();
-    reader.onload = () => saveRecord(reader.result);
-    reader.readAsDataURL(fileInput.files[0]);
+    compressImageFile(fileInput.files[0], 800, 0.72, (compressed) => saveRecord(compressed));
   } else {
     saveRecord('');
   }
+}
+
+function compressImageFile(file, maxWidth, quality, callback) {
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const img = new Image();
+    img.onload = () => {
+      let w = img.width;
+      let h = img.height;
+      if (w > maxWidth) {
+        h = Math.round((h * maxWidth) / w);
+        w = maxWidth;
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+      callback(canvas.toDataURL('image/jpeg', quality));
+    };
+    img.onerror = () => callback(ev.target.result);
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
 }
 
 function deleteDiary(id) {
@@ -750,9 +772,7 @@ function submitNcrForm(e) {
   };
 
   if (fileInput && fileInput.files && fileInput.files[0]) {
-    const reader = new FileReader();
-    reader.onload = () => saveRecord(reader.result);
-    reader.readAsDataURL(fileInput.files[0]);
+    compressImageFile(fileInput.files[0], 800, 0.72, (compressed) => saveRecord(compressed));
   } else {
     saveRecord('');
   }
@@ -2070,6 +2090,14 @@ function initApp() {
 
   renderRoleCard();
   renderCurrentView();
+
+  // Kết nối đồng bộ dữ liệu thời gian thực với Firebase Firestore
+  if (typeof initFirebaseSync === 'function') {
+    initFirebaseSync((remoteData) => {
+      appData = remoteData;
+      renderCurrentView();
+    });
+  }
 }
 
 document.addEventListener('DOMContentLoaded', initApp);

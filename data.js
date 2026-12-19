@@ -62,6 +62,87 @@ const DEFAULT_DATA = {
   contractorSchedules: []
 };
 
+// Cấu hình Firebase Cloud Firestore (Dự án: web-94-lo-duc)
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyC_QbNsw1xdfE5ol2csVkuFEvJ8ZW9mdPA",
+  authDomain: "web-94-lo-duc.firebaseapp.com",
+  projectId: "web-94-lo-duc",
+  storageBucket: "web-94-lo-duc.firebasestorage.app",
+  messagingSenderId: "544712791768",
+  appId: "1:544712791768:web:3e803885aac67fffcd29ad",
+  measurementId: "G-YEKM0S77SJ"
+};
+
+let firestoreDocRef = null;
+let isApplyingCloudUpdate = false;
+
+function updateCloudBadge(status, text) {
+  const el = document.getElementById('cloudSyncBadge');
+  if (!el) return;
+  el.textContent = text;
+  if (status === 'online') {
+    el.style.background = '#ecfdf5';
+    el.style.color = '#047857';
+  } else if (status === 'syncing') {
+    el.style.background = '#fffbeb';
+    el.style.color = '#b45309';
+  } else {
+    el.style.background = '#fef2f2';
+    el.style.color = '#b91c1c';
+  }
+}
+
+function initFirebaseSync(onRemoteUpdate) {
+  if (typeof firebase === 'undefined') {
+    updateCloudBadge('offline', '⚪ Chế độ Offline');
+    return;
+  }
+  try {
+    if (!firebase.apps.length) {
+      firebase.initializeApp(FIREBASE_CONFIG);
+    }
+    const db = firebase.firestore();
+    firestoreDocRef = db.collection('tvgs_projects').doc('du_an_94_lo_duc');
+
+    updateCloudBadge('syncing', '🟡 Đang kết nối đám mây...');
+
+    firestoreDocRef.onSnapshot(
+      (doc) => {
+        if (doc.exists && doc.data() && doc.data().payload) {
+          const remoteData = doc.data().payload;
+          isApplyingCloudUpdate = true;
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(remoteData));
+          } catch (e) {}
+          if (typeof onRemoteUpdate === 'function') {
+            onRemoteUpdate(remoteData);
+          }
+          isApplyingCloudUpdate = false;
+          updateCloudBadge('online', '🟢 Đám mây: Đã đồng bộ');
+        } else {
+          // Khởi tạo document lần đầu tiên trên Firestore từ dữ liệu mặc định
+          firestoreDocRef.set({
+            payload: loadAppData(),
+            updatedAt: new Date().toISOString()
+          }).then(() => {
+            updateCloudBadge('online', '🟢 Đám mây: Đã đồng bộ');
+          }).catch((err) => {
+            console.warn('Lỗi khởi tạo Firestore:', err);
+            updateCloudBadge('offline', '🔴 Chưa bật Firestore');
+          });
+        }
+      },
+      (err) => {
+        console.warn('Lỗi lắng nghe Firestore:', err);
+        updateCloudBadge('offline', '🔴 Chưa bật Firestore / Offline');
+      }
+    );
+  } catch (e) {
+    console.warn('Không thể khởi tạo Firebase:', e);
+    updateCloudBadge('offline', '🔴 Lỗi kết nối Firebase');
+  }
+}
+
 function loadAppData() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -80,9 +161,23 @@ function saveAppData(data) {
   } catch (e) {
     console.warn('Không thể lưu dữ liệu vào localStorage:', e);
   }
+  if (firestoreDocRef && !isApplyingCloudUpdate) {
+    updateCloudBadge('syncing', '🟡 Đang đồng bộ...');
+    firestoreDocRef.set({
+      payload: data,
+      updatedAt: new Date().toISOString()
+    }).then(() => {
+      updateCloudBadge('online', '🟢 Đám mây: Đã đồng bộ');
+    }).catch((err) => {
+      console.warn('Lỗi lưu lên Firestore:', err);
+      updateCloudBadge('offline', '🔴 Lỗi đồng bộ đám mây');
+    });
+  }
 }
 
 function resetAppData() {
   localStorage.removeItem(STORAGE_KEY);
-  return JSON.parse(JSON.stringify(DEFAULT_DATA));
+  const fresh = JSON.parse(JSON.stringify(DEFAULT_DATA));
+  saveAppData(fresh);
+  return fresh;
 }

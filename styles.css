@@ -1034,8 +1034,13 @@ tr:hover td {
   .topbar {
     padding: 12px 16px;
   }
-  .date-pill {
+  #currentDateBadge {
     display: none;
+  }
+  #cloudSyncBadge {
+    display: inline-flex;
+    font-size: 11px;
+    padding: 4px 8px;
   }
   .main-content {
     padding: 16px;
