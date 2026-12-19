@@ -536,6 +536,15 @@ function renderDiaryView() {
   `;
 }
 
+function toggleDiaryMetaBox() {
+  const box = document.getElementById('diaryMetaCollapse');
+  const btn = document.getElementById('diaryMetaToggleBtn');
+  if (!box || !btn) return;
+  const isHidden = box.style.display === 'none';
+  box.style.display = isHidden ? 'grid' : 'none';
+  btn.textContent = isHidden ? '▲ Thu gọn thông tin chung' : '⚙ Thông tin ca trực (Kết cấu • Nhà thầu Delta • Cọc & Tường vây) ▾';
+}
+
 function openDiaryModal() {
   if (!hasPermission('create_diary')) {
     showToast('Vai trò Thư ký chỉ xem nhật ký, không có quyền tạo nhật ký hiện trường.');
@@ -543,49 +552,54 @@ function openDiaryModal() {
   }
   openModal('Nhập nhật ký giám sát theo ca trực', `
     <form onsubmit="submitDiaryForm(event)">
+      <div style="margin-bottom:12px;">
+        <button type="button" id="diaryMetaToggleBtn" class="btn btn-outline btn-sm" style="width:100%;justify-content:space-between;background:#f8fafc;font-size:12.5px;color:#334155;" onclick="toggleDiaryMetaBox()">
+          ⚙ Thông tin ca trực (Kết cấu • Nhà thầu Delta • Cọc & Tường vây) ▾
+        </button>
+        <div id="diaryMetaCollapse" class="form-grid" style="display:none;margin-top:10px;padding:12px;background:#f8fafc;border:1px solid var(--border);border-radius:8px;">
+          <div class="form-group">
+            <label class="form-label">Ngày ghi nhận</label>
+            <input class="input" type="date" name="date" value="${todayISO()}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Ca trực</label>
+            <select class="select" name="shift">
+              <option value="Ca sáng (07:30 - 11:30)">Ca sáng (07:30 - 11:30)</option>
+              <option value="Ca chiều (13:30 - 17:30)">Ca chiều (13:30 - 17:30)</option>
+              <option value="Ca đêm (18:00 - 22:00)">Ca đêm (18:00 - 22:00)</option>
+              <option value="Cả ngày (07:30 - 17:30)">Cả ngày (07:30 - 17:30)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Bộ môn giám sát</label>
+            <select class="select" name="discipline">
+              <option value="Kết cấu" selected>Kết cấu</option>
+              <option value="Kiến trúc">Kiến trúc</option>
+              <option value="MEP">MEP</option>
+              <option value="An toàn (HSE)">An toàn (HSE)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Nhà thầu thi công</label>
+            <input class="input" type="text" name="contractor" value="Nhà thầu Delta" />
+          </div>
+          <div class="form-group full" style="margin-bottom:0;">
+            <label class="form-label">Hạng mục thi công</label>
+            <input class="input" type="text" name="workItem" value="Cọc khoan nhồi và Tường vây" list="workItemDefaults" />
+            <datalist id="workItemDefaults">
+              <option value="Cọc khoan nhồi và Tường vây"></option>
+              <option value="Cọc khoan nhồi"></option>
+              <option value="Tường vây"></option>
+              <option value="Đào đất & Kết cấu tầng hầm"></option>
+              <option value="Kết cấu phần thân"></option>
+            </datalist>
+          </div>
+        </div>
+      </div>
+
       <div class="form-grid">
-        <div class="form-group">
-          <label class="form-label">Ngày ghi nhận</label>
-          <input class="input" type="date" name="date" value="${todayISO()}" />
-        </div>
-        <div class="form-group">
-          <label class="form-label">Ca trực</label>
-          <select class="select" name="shift">
-            <option value="Ca sáng (07:30 - 11:30)">Ca sáng (07:30 - 11:30)</option>
-            <option value="Ca chiều (13:30 - 17:30)">Ca chiều (13:30 - 17:30)</option>
-            <option value="Ca đêm (18:00 - 22:00)">Ca đêm (18:00 - 22:00)</option>
-            <option value="Cả ngày (07:30 - 17:30)">Cả ngày (07:30 - 17:30)</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Bộ môn giám sát</label>
-          <select class="select" name="discipline">
-            <option value="Kết cấu" selected>Kết cấu</option>
-            <option value="Kiến trúc">Kiến trúc</option>
-            <option value="MEP">MEP</option>
-            <option value="An toàn (HSE)">An toàn (HSE)</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Nhà thầu thi công</label>
-          <input class="input" type="text" name="contractor" value="Nhà thầu Delta" />
-        </div>
         <div class="form-group full">
-          <label class="form-label">Hạng mục thi công</label>
-          <input class="input" type="text" name="workItem" value="Cọc khoan nhồi và Tường vây" list="workItemDefaults" />
-          <datalist id="workItemDefaults">
-            <option value="Cọc khoan nhồi và Tường vây"></option>
-            <option value="Cọc khoan nhồi"></option>
-            <option value="Tường vây"></option>
-            <option value="Đào đất & Kết cấu tầng hầm"></option>
-            <option value="Kết cấu phần thân"></option>
-          </datalist>
-        </div>
-
-        <div class="form-section-title">1. Diễn biến & Khối lượng thi công trong ca trực</div>
-
-        <div class="form-group full">
-          <label class="form-label">Diễn biến & Khối lượng thi công</label>
+          <label class="form-label">1. Diễn biến & Khối lượng thi công</label>
           <textarea class="textarea" style="min-height:95px;" name="summary" placeholder="Ghi nhận diễn biến thi công, vị trí và khối lượng thực hiện trong ca trực..."></textarea>
         </div>
 
@@ -593,19 +607,19 @@ function openDiaryModal() {
 
         <div class="form-group full">
           <label class="form-label">Kiến nghị về kỹ thuật nhà thầu</label>
-          <textarea class="textarea" style="min-height:60px;" name="recTechnical" placeholder="Tuân thủ bản vẽ, biện pháp thi công, nghiệm thu, chất lượng..."></textarea>
+          <textarea class="textarea" style="min-height:56px;" name="recTechnical" placeholder="Tuân thủ bản vẽ, biện pháp thi công, nghiệm thu, chất lượng..."></textarea>
         </div>
         <div class="form-group full">
           <label class="form-label">Kiến nghị về công nhân</label>
-          <textarea class="textarea" style="min-height:60px;" name="recWorkers" placeholder="Quân số, tay nghề, kỷ luật, bảo hộ & an toàn lao động..."></textarea>
+          <textarea class="textarea" style="min-height:56px;" name="recWorkers" placeholder="Quân số, tay nghề, kỷ luật, bảo hộ & an toàn lao động..."></textarea>
         </div>
         <div class="form-group full">
           <label class="form-label">Kiến nghị về vật tư</label>
-          <textarea class="textarea" style="min-height:60px;" name="recMaterials" placeholder="Chủng loại, chứng chỉ CO/CQ, tập kết & bảo quản vật tư..."></textarea>
+          <textarea class="textarea" style="min-height:56px;" name="recMaterials" placeholder="Chủng loại, chứng chỉ CO/CQ, tập kết & bảo quản vật tư..."></textarea>
         </div>
         <div class="form-group full">
           <label class="form-label">Kiến nghị về máy móc thiết bị của nhà thầu</label>
-          <textarea class="textarea" style="min-height:60px;" name="recEquipment" placeholder="Tình trạng vận hành, kiểm định an toàn, đáp ứng tiến độ..."></textarea>
+          <textarea class="textarea" style="min-height:56px;" name="recEquipment" placeholder="Tình trạng vận hành, kiểm định an toàn, đáp ứng tiến độ..."></textarea>
         </div>
 
         <div class="form-group full">
