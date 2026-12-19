@@ -309,18 +309,63 @@ function renderDashboard() {
   const maxWorkers = Math.max(1, ...manpowerData.map(m => m.count));
   const latestWorkers = manpowerData.length > 0 ? manpowerData[manpowerData.length - 1].count : 0;
 
+  const hour = new Date().getHours();
+  const greetingText = hour < 12 ? 'Chào buổi sáng' : hour < 18 ? 'Chào buổi chiều' : 'Chào buổi tối';
+  const currentUserName = getCurrentRole().name || 'KS. Nguyễn Văn Mai';
+
   return `
-    <div class="quick-actions">
-      <button class="btn btn-primary btn-sm" onclick="openDiaryModal()">+ Ghi nhật ký hôm nay</button>
-      <button class="btn btn-accent btn-sm" onclick="openScheduleModal()">+ Thêm mốc tiến độ / Upload file</button>
-      <button class="btn btn-outline btn-sm" onclick="switchView('docs')">Báo cáo nhanh</button>
+    <div class="nf-greeting">
+      <h2>${greetingText}, ${escapeHtml(currentUserName)}</h2>
+      <p>Cổng quản lý nội bộ Đoàn Tư vấn Giám sát • ${escapeHtml(appData.project.name)}</p>
+    </div>
+
+    <div class="nf-hero-grid">
+      <div class="nf-hero-banner">
+        <div>
+          <div class="nf-hero-eyebrow">Cập nhật dự án • 94 Lò Đúc</div>
+          <div class="nf-hero-title">Tiến độ tổng thể đạt ${avgProgress}% (${schedules.length} hạng mục)</div>
+          <div class="nf-hero-desc">
+            ${delayedCount} chậm tiến độ • ${riskCount} nguy cơ chậm • Quân số TVGS trực: ${presentStaff}/${totalStaff} kỹ sư
+          </div>
+        </div>
+        <div class="nf-hero-actions">
+          <button class="nf-hero-btn" onclick="openScheduleModal()">Nạp / Cập nhật tiến độ</button>
+          <button class="nf-hero-btn-ghost" onclick="switchView('docs')">Xem báo cáo tuần</button>
+        </div>
+      </div>
+
+      <div class="nf-quick-card">
+        <div class="nf-quick-title">Lối tắt nhanh</div>
+        <div class="nf-quick-list">
+          <button class="nf-quick-item" onclick="openDiaryModal()">
+            <span class="nf-quick-icon">📝</span>
+            <span>Ghi nhật ký giám sát</span>
+            <span class="nf-quick-arrow">›</span>
+          </button>
+          <button class="nf-quick-item" onclick="openScheduleModal()">
+            <span class="nf-quick-icon">📤</span>
+            <span>Upload file tiến độ (PDF / Excel)</span>
+            <span class="nf-quick-arrow">›</span>
+          </button>
+          <button class="nf-quick-item" onclick="switchView('docs')">
+            <span class="nf-quick-icon">📊</span>
+            <span>Báo cáo tuần (Thứ 3 → Thứ 3)</span>
+            <span class="nf-quick-arrow">›</span>
+          </button>
+          <button class="nf-quick-item" onclick="switchView('staff')">
+            <span class="nf-quick-icon">👥</span>
+            <span>Nhân sự & Phân công đoàn</span>
+            <span class="nf-quick-arrow">›</span>
+          </button>
+        </div>
+      </div>
     </div>
 
     <div class="kpi-grid">
       <div class="card kpi-card">
         <div class="kpi-top">
           <span class="kpi-label">Tiến độ tổng thể dự án</span>
-          <span class="kpi-icon" style="background:#ecfdf5;color:#059669;">📈</span>
+          <span class="kpi-icon" style="background:#edf5f2;color:#144d3f;">📈</span>
         </div>
         <div class="kpi-value">${avgProgress}%</div>
         <div class="progress-track" style="margin-top:4px;">
@@ -334,7 +379,7 @@ function renderDashboard() {
       <div class="card kpi-card">
         <div class="kpi-top">
           <span class="kpi-label">Quân số TVGS hôm nay</span>
-          <span class="kpi-icon" style="background:#eff6ff;color:#2563eb;">👷</span>
+          <span class="kpi-icon" style="background:#edf5f2;color:#144d3f;">👷</span>
         </div>
         <div class="kpi-value">${presentStaff} / ${totalStaff}</div>
         <div class="kpi-meta">${appData.staff.filter(s => s.attendance === 'Đi hiện trường').length} kỹ sư đang ngoài hiện trường</div>
@@ -343,7 +388,7 @@ function renderDashboard() {
       <div class="card kpi-card">
         <div class="kpi-top">
           <span class="kpi-label">Nhật ký giám sát</span>
-          <span class="kpi-icon" style="background:#fffbeb;color:#d97706;">📝</span>
+          <span class="kpi-icon" style="background:#edf5f2;color:#144d3f;">📝</span>
         </div>
         <div class="kpi-value">${appData.diaries.length}</div>
         <div class="kpi-meta">${todayDiaries} bản ghi mới trong hôm nay</div>
@@ -352,7 +397,7 @@ function renderDashboard() {
       <div class="card kpi-card">
         <div class="kpi-top">
           <span class="kpi-label">Công văn đang theo dõi</span>
-          <span class="kpi-icon" style="background:#f1f5f9;color:#475569;">📄</span>
+          <span class="kpi-icon" style="background:#edf5f2;color:#144d3f;">📄</span>
         </div>
         <div class="kpi-value">${activeDocs}</div>
         <div class="kpi-meta">Tổng ${appData.documents.length} công văn đi / đến</div>
@@ -463,7 +508,7 @@ function renderDashboard() {
       <div class="card">
         <div class="card-header">
           <h3 class="card-title">Nhật ký giám sát mới nhất</h3>
-          <button class="btn btn-xs btn-outline" onclick="switchView('diary')">Xem tất cả</button>
+          <button class="nf-link-btn" onclick="switchView('diary')">Xem tất cả</button>
         </div>
         ${appData.diaries.length === 0 ? '<div class="empty-state">Chưa có bản ghi nhật ký nào.</div>' : appData.diaries.slice(0, 4).map(d => `
           <div class="alert-item">
