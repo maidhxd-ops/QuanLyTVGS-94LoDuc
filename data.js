@@ -58,6 +58,7 @@ const DEFAULT_DATA = {
     }
   ],
   documents: [],
+  generalRecommendations: [],
   contractVolumes: [],
   manpowerHistory: [],
   contractorSchedules: []
@@ -88,6 +89,7 @@ function normalizeAppData(raw) {
     qaItems: Array.isArray(raw.qaItems) ? raw.qaItems : [],
     staff: Array.isArray(raw.staff) && raw.staff.length > 0 ? raw.staff : base.staff,
     documents: Array.isArray(raw.documents) ? raw.documents : [],
+    generalRecommendations: Array.isArray(raw.generalRecommendations) ? raw.generalRecommendations : [],
     contractVolumes: Array.isArray(raw.contractVolumes) ? raw.contractVolumes : [],
     manpowerHistory: Array.isArray(raw.manpowerHistory) ? raw.manpowerHistory : [],
     contractorSchedules: Array.isArray(raw.contractorSchedules) ? raw.contractorSchedules : []

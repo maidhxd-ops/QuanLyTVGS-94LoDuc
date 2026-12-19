@@ -1272,7 +1272,8 @@ function renderDocsView() {
       }));
     return { ...g, items };
   });
-  const totalRecCount = groupedRecs.reduce((sum, g) => sum + g.items.length, 0);
+  const generalRecs = (appData.generalRecommendations || []).filter(r => !r.date || r.date <= reportDate);
+  const totalRecCount = groupedRecs.reduce((sum, g) => sum + g.items.length, 0) + generalRecs.length;
 
   return `
     <div class="report-summary-box" style="margin-bottom:20px;">
@@ -1345,26 +1346,58 @@ function renderDocsView() {
         </div>
       </div>
 
-      <!-- PHẦN II: TỔNG HỢP KIẾN NGHỊ TỪ NHẬT KÝ GIÁM SÁT -->
+      <!-- PHẦN II: TỔNG HỢP KIẾN NGHỊ (2 CỘT: NHẬT KÝ TVGS & KIẾN NGHỊ CHUNG) -->
       <div class="card" style="margin-top:16px;">
         <div class="card-header">
-          <h4 class="card-title">II. Tổng hợp Kiến nghị từ Nhật ký giám sát (đến ${formatDateVN(reportDate)})</h4>
-          <span class="badge badge-warning">${totalRecCount} kiến nghị từ ${diariesUpToDate.length} ca trực</span>
+          <h4 class="card-title">II. Tổng hợp Kiến nghị (đến ${formatDateVN(reportDate)})</h4>
+          <span class="badge badge-warning">${totalRecCount} kiến nghị</span>
         </div>
-        <div class="rec-grid">
-          ${groupedRecs.map(g => `
-            <div class="rec-item" style="background:#f8fafc;border-color:var(--border);padding:12px;">
-              <strong style="font-size:13px;color:var(--text-main);margin-bottom:8px;">${g.label} (${g.items.length})</strong>
-              ${g.items.length === 0 ? '<div style="font-size:12.5px;color:#94a3b8;">Không có kiến nghị đến thời điểm này.</div>' : g.items.map(it => `
-                <div style="font-size:12.5px;padding:6px 0;border-top:1px solid #e2e8f0;">
-                  <div style="color:#64748b;font-size:11.5px;margin-bottom:2px;">
-                    <strong>${formatDateVN(it.date)}</strong> • ${escapeHtml(it.author)} • ${escapeHtml(it.location)}
-                  </div>
-                  <div>${escapeHtml(it.text)}</div>
+
+        <div class="grid-equal" style="margin-bottom:0;">
+          <!-- Cột 1: Kiến nghị từ Nhật ký TVGS -->
+          <div style="background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:14px;">
+            <div class="card-header" style="margin-bottom:10px;">
+              <h5 style="font-size:13.5px;font-weight:700;color:#0f172a;">1. Kiến nghị từ Nhật ký Tư vấn giám sát</h5>
+              <span class="badge badge-info">${diariesUpToDate.length} ca trực</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              ${groupedRecs.map(g => `
+                <div class="rec-item" style="background:#ffffff;border-color:var(--border);padding:10px 12px;">
+                  <strong style="font-size:12.5px;color:#b45309;margin-bottom:6px;">${g.label} (${g.items.length})</strong>
+                  ${g.items.length === 0 ? '<div style="font-size:12px;color:#94a3b8;">Chưa có kiến nghị.</div>' : g.items.map(it => `
+                    <div style="font-size:12.5px;padding:6px 0;border-top:1px solid #f1f5f9;line-height:1.45;">
+                      <span style="font-weight:700;color:#92400e;">${formatDateVN(it.date)}</span>
+                      <span style="color:#64748b;"> (${escapeHtml(it.author)})</span>:
+                      <span style="color:#0f172a;">${escapeHtml(it.text)}</span>
+                    </div>
+                  `).join('')}
                 </div>
               `).join('')}
             </div>
-          `).join('')}
+          </div>
+
+          <!-- Cột 2: Kiến nghị chung của các thành viên trong đoàn -->
+          <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:14px;display:flex;flex-direction:column;">
+            <div class="card-header" style="margin-bottom:10px;">
+              <h5 style="font-size:13.5px;font-weight:700;color:#92400e;">2. Kiến nghị chung của các thành viên trong đoàn</h5>
+              <button class="btn btn-xs btn-accent no-print" onclick="openGeneralRecModal()">+ Thêm kiến nghị chung</button>
+            </div>
+            ${generalRecs.length === 0
+              ? '<div class="empty-state" style="padding:28px 12px;font-size:12.5px;">Chưa có kiến nghị chung nào. Bấm <strong>"+ Thêm kiến nghị chung"</strong> để các thành viên trong đoàn đóng góp ý kiến.</div>'
+              : `<div style="display:flex;flex-direction:column;gap:8px;">
+                  ${generalRecs.map(r => `
+                    <div style="background:#ffffff;border:1px solid #fde68a;border-radius:8px;padding:8px 11px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                      <div style="font-size:12.5px;line-height:1.45;color:#0f172a;">
+                        <span style="font-weight:700;color:#92400e;">${formatDateVN(r.date)}</span>
+                        <span style="color:#64748b;"> (${escapeHtml(r.author)})</span>:
+                        ${escapeHtml(r.content)}
+                      </div>
+                      ${hasPermission('manage_docs') || (loggedInUser && loggedInUser.name === r.author) ? `<button class="btn btn-xs btn-danger-outline no-print" style="padding:2px 6px;font-size:10.5px;flex-shrink:0;" onclick="deleteGeneralRec('${r.id}')">Xóa</button>` : ''}
+                    </div>
+                  `).join('')}
+                </div>`
+            }
+          </div>
         </div>
       </div>
     </div>
@@ -1421,6 +1454,62 @@ function renderDocsView() {
       </div>
     </div>
   `;
+}
+
+function openGeneralRecModal() {
+  openModal('Thêm kiến nghị chung của thành viên trong đoàn', `
+    <form onsubmit="submitGeneralRecForm(event)">
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Ngày kiến nghị</label>
+          <input class="input" type="date" name="date" value="${todayISO()}" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Chủ đề (tùy chọn)</label>
+          <select class="select" name="topic">
+            <option value="Chung">Kiến nghị chung</option>
+            <option value="Tiến độ & Phối hợp">Tiến độ & Phối hợp</option>
+            <option value="Kỹ thuật & Hồ sơ">Kỹ thuật & Hồ sơ</option>
+            <option value="An toàn & Vệ sinh">An toàn & Vệ sinh</option>
+            <option value="Nội bộ đoàn TVGS">Nội bộ đoàn TVGS</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Nội dung kiến nghị</label>
+          <textarea class="textarea" style="min-height:95px;" name="content" placeholder="Nhập nội dung kiến nghị gửi Trưởng đoàn / Chủ đầu tư / Nhà thầu Delta..." required></textarea>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-outline" onclick="closeModal()">Hủy</button>
+        <button type="submit" class="btn btn-accent">Lưu kiến nghị chung</button>
+      </div>
+    </form>
+  `);
+}
+
+function submitGeneralRecForm(e) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  if (!appData.generalRecommendations) appData.generalRecommendations = [];
+  appData.generalRecommendations.unshift({
+    id: `KNC-${Date.now().toString().slice(-6)}`,
+    date: fd.get('date') || todayISO(),
+    topic: fd.get('topic') || 'Chung',
+    content: (fd.get('content') || '').trim(),
+    author: getCurrentRole().name
+  });
+  saveAppData(appData);
+  closeModal();
+  showToast('Đã lưu kiến nghị chung vào Báo cáo.');
+  renderCurrentView();
+}
+
+function deleteGeneralRec(id) {
+  if (!confirm('Xóa kiến nghị chung này?')) return;
+  appData.generalRecommendations = (appData.generalRecommendations || []).filter(r => r.id !== id);
+  saveAppData(appData);
+  showToast('Đã xóa kiến nghị chung.');
+  renderCurrentView();
 }
 
 function openVolumeModal() {
@@ -1515,10 +1604,6 @@ function submitAddVolumeForm(e, volId) {
 }
 
 function openTexoAiModal() {
-  if (!hasPermission('manage_docs')) {
-    showToast('Chỉ Trưởng đoàn hoặc Thư ký công trường có quyền tạo công văn.');
-    return;
-  }
   const reportDate = viewFilters.reportAsOfDate || todayISO();
   const autoBullets = appData.diaries
     .filter(d => !d.date || d.date <= reportDate)
@@ -1587,10 +1672,6 @@ function submitTexoAiForm(e) {
 }
 
 function openDocModal() {
-  if (!hasPermission('manage_docs')) {
-    showToast('Chỉ Trưởng đoàn hoặc Thư ký công trường có quyền đăng ký công văn.');
-    return;
-  }
   openModal('Nhập / Upload công văn đi - đến', `
     <form onsubmit="submitDocForm(event)">
       <div class="form-grid">
