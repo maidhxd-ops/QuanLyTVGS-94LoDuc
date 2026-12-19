@@ -2886,9 +2886,9 @@ function deleteSchedule(id) {
 }
 
 function handleResetDemo() {
-  if (!confirm('Khôi phục toàn bộ dữ liệu mẫu ban đầu? Các thay đổi bạn vừa nhập sẽ được đặt lại.')) return;
-  appData = resetAppData();
-  showToast('Đã khôi phục dữ liệu mẫu ban đầu.');
+  if (!confirm('Đặt lại dữ liệu trống (Nhật ký, Kiến nghị chung, Công văn, Khối lượng)? Tiến độ dự án và danh sách tài khoản (User) vẫn sẽ được GIỮ NGUYÊN.')) return;
+  appData = resetAppData(appData);
+  showToast('Đã đặt lại dữ liệu trống (giữ nguyên Tiến độ dự án và các tài khoản User).');
   renderCurrentView();
 }
 

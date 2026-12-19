@@ -198,9 +198,19 @@ function saveAppData(data) {
   }
 }
 
-function resetAppData() {
-  localStorage.removeItem(STORAGE_KEY);
+function resetAppData(currentData) {
+  const current = currentData || loadAppData();
   const fresh = JSON.parse(JSON.stringify(DEFAULT_DATA));
+  // Giữ nguyên Tiến độ dự án và danh sách tài khoản (User)
+  if (current && Array.isArray(current.contractorSchedules)) {
+    fresh.contractorSchedules = JSON.parse(JSON.stringify(current.contractorSchedules));
+  }
+  if (current && Array.isArray(current.staff) && current.staff.length > 0) {
+    fresh.staff = JSON.parse(JSON.stringify(current.staff));
+  }
+  if (current && current.project) {
+    fresh.project = { ...fresh.project, ...current.project };
+  }
   saveAppData(fresh);
   return fresh;
 }
