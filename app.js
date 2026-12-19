@@ -1056,11 +1056,9 @@ function renderStaffView() {
         <table>
           <thead>
             <tr>
-              <th>Họ và tên / Chức vụ</th>
+              <th>Họ và tên</th>
               <th>Tài khoản (User)</th>
               <th>Quyền hệ thống</th>
-              <th>Chuyên môn & Khu vực</th>
-              <th>Điện thoại</th>
               <th>Chấm công hôm nay</th>
               ${isAdmin ? '<th>Quản trị User</th>' : ''}
             </tr>
@@ -1073,7 +1071,7 @@ function renderStaffView() {
                 <tr>
                   <td>
                     <strong>${escapeHtml(s.name)}</strong>
-                    <div style="font-size:12px;color:#64748b;">${escapeHtml(s.role)} • ${escapeHtml(s.id)}</div>
+                    <div style="font-size:11.5px;color:#94a3b8;">${escapeHtml(s.id)}</div>
                   </td>
                   <td>
                     <code style="background:#f1f5f9;padding:3px 7px;border-radius:5px;font-size:12px;font-weight:600;color:#0f172a;">${escapeHtml(s.username || s.id.toLowerCase())}</code>
@@ -1084,11 +1082,6 @@ function renderStaffView() {
                   <td>
                     <span class="badge ${isSelfAdmin ? 'badge-warning' : s.accountRole === 'Thư ký' ? 'badge-info' : 'badge-neutral'}">${escapeHtml(s.accountRole || 'TVGS viên')}</span>
                   </td>
-                  <td>
-                    <div style="font-weight:500;">${escapeHtml(s.specialty)}</div>
-                    <div style="font-size:12px;color:#64748b;">${escapeHtml(s.zone)}</div>
-                  </td>
-                  <td style="white-space:nowrap;">${escapeHtml(s.phone)}</td>
                   <td>
                     <select class="select" style="padding:5px 8px;font-size:12.5px;" ${canAttend ? '' : 'disabled'} onchange="updateAttendance('${s.id}', this.value)">
                       <option value="Có mặt" ${s.attendance === 'Có mặt' ? 'selected' : ''}>🟢 Có mặt (Văn phòng)</option>
@@ -1151,6 +1144,24 @@ function updateAttendance(staffId, status) {
   renderCurrentView();
 }
 
+function slugifyUsername(fullName) {
+  return String(fullName || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'd')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '')
+    .trim();
+}
+
+function syncUsernameFromFullName(val) {
+  const userInput = document.getElementById('newUserUsernameInput');
+  if (userInput) {
+    userInput.value = slugifyUsername(val);
+  }
+}
+
 function openStaffModal() {
   if (!hasPermission('manage_users')) {
     showToast('Chỉ Admin (KS. Nguyễn Văn Mai) mới có quyền tạo User thành viên.');
@@ -1159,41 +1170,25 @@ function openStaffModal() {
   openModal('Tạo tài khoản (User) thành viên Đoàn TVGS', `
     <form onsubmit="submitStaffForm(event)">
       <div class="form-grid">
-        <div class="form-group">
-          <label class="form-label">Họ và tên</label>
-          <input class="input" type="text" name="name" placeholder="VD: KS. Nguyễn Minh Quang" required />
+        <div class="form-group full">
+          <label class="form-label">Họ và tên đầy đủ</label>
+          <input class="input" type="text" name="name" placeholder="VD: Nguyễn Minh Quang" oninput="syncUsernameFromFullName(this.value)" required />
         </div>
         <div class="form-group">
-          <label class="form-label">Tên đăng nhập (Username)</label>
-          <input class="input" type="text" name="username" placeholder="VD: quang.kc" required />
+          <label class="form-label">Tên đăng nhập (tự chuyển chữ thường)</label>
+          <input class="input" type="text" id="newUserUsernameInput" name="username" placeholder="nguyenminhquang" oninput="this.value=this.value.toLowerCase().replace(/\\s+/g,'')" required />
         </div>
         <div class="form-group">
           <label class="form-label">Mật khẩu khởi tạo</label>
           <input class="input" type="text" name="password" value="Tvgs@2026" required />
         </div>
-        <div class="form-group">
+        <div class="form-group full">
           <label class="form-label">Quyền tài khoản</label>
           <select class="select" name="accountRole">
             <option value="TVGS viên">TVGS viên (Nhập nhật ký hiện trường)</option>
             <option value="Thư ký">Thư ký công trường (Công văn & Báo cáo)</option>
             <option value="Admin">Phó trưởng đoàn / Đồng Admin</option>
           </select>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Chức vụ hiển thị</label>
-          <input class="input" type="text" name="role" value="TVGS viên" required />
-        </div>
-        <div class="form-group">
-          <label class="form-label">Chuyên môn</label>
-          <input class="input" type="text" name="specialty" placeholder="Kết cấu / Kiến trúc / MEP..." required />
-        </div>
-        <div class="form-group">
-          <label class="form-label">Số điện thoại</label>
-          <input class="input" type="text" name="phone" placeholder="09xx xxx xxx" required />
-        </div>
-        <div class="form-group">
-          <label class="form-label">Khu vực / Hạng mục phụ trách</label>
-          <input class="input" type="text" name="zone" placeholder="VD: Tầng 10 - Tầng 15" required />
         </div>
       </div>
       <div class="form-actions">
@@ -1207,17 +1202,19 @@ function openStaffModal() {
 function submitStaffForm(e) {
   e.preventDefault();
   const fd = new FormData(e.target);
+  const fullName = (fd.get('name') || '').trim();
+  const rawUser = (fd.get('username') || '').trim() || slugifyUsername(fullName);
   const newStaff = {
     id: `NS-${String(appData.staff.length + 1).padStart(2, '0')}`,
-    name: fd.get('name'),
-    username: fd.get('username').trim().toLowerCase(),
+    name: fullName,
+    username: slugifyUsername(rawUser) || rawUser.toLowerCase(),
     password: (fd.get('password') || 'Tvgs@2026').trim(),
     accountRole: fd.get('accountRole'),
     accountStatus: 'Đang hoạt động',
-    role: fd.get('role'),
-    specialty: fd.get('specialty'),
-    zone: fd.get('zone'),
-    phone: fd.get('phone'),
+    role: fd.get('accountRole'),
+    specialty: '',
+    zone: '',
+    phone: '',
     attendance: 'Có mặt'
   };
   appData.staff.push(newStaff);
