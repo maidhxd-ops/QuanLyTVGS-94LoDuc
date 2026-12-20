@@ -379,7 +379,7 @@ function renderDashboard() {
 
           ${reportVolumes.length > 0 ? `
             <div style="margin-top:13px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.16);border-radius:10px;padding:8px 12px;display:flex;flex-direction:column;gap:6px;">
-              ${reportVolumes.map(v => {
+              ${reportVolumes.map((v, idx) => {
                 const cum = Number(v.cumulativeQty || 0);
                 const total = Number(v.contractQty || 0);
                 const pctText = total > 0 ? `${Math.min(100, (cum / total) * 100).toFixed(1)}%` : '';
@@ -387,7 +387,7 @@ function renderDashboard() {
                 const varBadge = renderVolumeVarianceBadge(meta.varianceDays, true);
                 return `
                   <div onclick="switchView('docs')" title="Bấm để xem chi tiết trong Báo cáo" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.08);">
-                    <strong style="color:#ffffff;">${escapeHtml(v.name)}</strong>
+                    <strong style="color:#ffffff;"><span style="color:#a7d7c5;margin-right:4px;">${idx + 1}.</span>${escapeHtml(v.name)}</strong>
                     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                       <span style="color:#d1e7df;font-weight:600;">
                         ${cum.toLocaleString('vi-VN')}${total > 0 ? ' / ' + total.toLocaleString('vi-VN') : ''} ${escapeHtml(v.unit || '')}${pctText ? ` (${pctText})` : ''}
@@ -1725,6 +1725,7 @@ function renderDocsView() {
           <table style="width:100%;font-size:12.5px;">
             <thead>
               <tr>
+                <th style="padding:7px 4px;width:34px;text-align:center;">STT</th>
                 <th style="padding:7px 6px;">Hạng mục</th>
                 <th style="padding:7px 5px;width:48px;">ĐVT</th>
                 <th style="padding:7px 6px;width:96px;">Mới nhất</th>
@@ -1735,12 +1736,13 @@ function renderDocsView() {
               </tr>
             </thead>
             <tbody>
-              ${volumes.length === 0 ? '<tr><td colspan="7" class="empty-state">Chưa có hạng mục khối lượng hợp đồng.</td></tr>' : volumes.map(v => {
+              ${volumes.length === 0 ? '<tr><td colspan="8" class="empty-state">Chưa có hạng mục khối lượng hợp đồng.</td></tr>' : volumes.map((v, idx) => {
                 const pct = v.contractQty > 0 ? Math.min(100, (v.cumulativeQty / v.contractQty) * 100) : 0;
                 const pctText = pct.toFixed(1) + '%';
                 const meta = getVolumeScheduleMeta(v);
                 return `
                   <tr>
+                    <td style="padding:7px 4px;text-align:center;font-weight:700;color:var(--primary);">${idx + 1}</td>
                     <td style="padding:7px 6px;">
                       <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
                         <strong style="font-size:13px;">${escapeHtml(v.name)}</strong>
@@ -1785,7 +1787,7 @@ function renderDocsView() {
 
         <!-- Mobile Compact Cards (100% vừa màn hình điện thoại, đủ Ngày HT & Nhanh/Chậm) -->
         <div class="report-vol-mobile">
-          ${volumes.length === 0 ? '<div class="empty-state" style="padding:18px 8px;font-size:12.5px;">Chưa có hạng mục khối lượng hợp đồng.</div>' : volumes.map(v => {
+          ${volumes.length === 0 ? '<div class="empty-state" style="padding:18px 8px;font-size:12.5px;">Chưa có hạng mục khối lượng hợp đồng.</div>' : volumes.map((v, idx) => {
             const pct = v.contractQty > 0 ? Math.min(100, (v.cumulativeQty / v.contractQty) * 100) : 0;
             const pctText = pct.toFixed(1) + '%';
             const meta = getVolumeScheduleMeta(v);
@@ -1793,7 +1795,7 @@ function renderDocsView() {
               <div class="vol-mobile-card">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
                   <div style="display:flex;align-items:center;gap:4px;min-width:0;">
-                    <strong style="font-size:13px;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(v.name)}</strong>
+                    <strong style="font-size:13px;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><span style="color:var(--primary);margin-right:3px;">${idx + 1}.</span>${escapeHtml(v.name)}</strong>
                     <button type="button" class="no-print" style="border:none;background:none;cursor:pointer;font-size:11.5px;padding:0 2px;" onclick="openVolumeModal('${v.id}')" title="Sửa">✏️</button>
                     <button type="button" class="no-print" style="border:none;background:none;cursor:pointer;font-size:11.5px;padding:0 2px;" onclick="deleteVolumeItem('${v.id}')" title="Xóa">🗑</button>
                   </div>
@@ -2311,12 +2313,12 @@ function exportSummaryCSV() {
     ['BÁO CÁO TUẦN TVGS - DỰ ÁN 94 LÒ ĐÚC', `Kỳ báo cáo: ${formatDateVN(reportFromDate)} đến ${formatDateVN(reportToDate)}`],
     [],
     ['I. KHỐI LƯỢNG THI CÔNG LŨY KẾ SO VỚI HỢP ĐỒNG'],
-    ['Hạng mục thi công', 'ĐVT', 'Thực hiện mới nhất', 'Lũy kế thực hiện', 'Tổng theo Hợp đồng', 'Tỷ lệ hoàn thành (%)', 'Ngày hoàn thành', 'Nhanh/Chậm (ngày)'],
-    ...volumes.map(v => {
+    ['STT', 'Hạng mục thi công', 'ĐVT', 'Thực hiện mới nhất', 'Lũy kế thực hiện', 'Tổng theo Hợp đồng', 'Tỷ lệ hoàn thành (%)', 'Ngày hoàn thành', 'Nhanh/Chậm (ngày)'],
+    ...volumes.map((v, idx) => {
       const pct = v.contractQty > 0 ? ((v.cumulativeQty / v.contractQty) * 100).toFixed(1) + '%' : '0%';
       const meta = getVolumeScheduleMeta(v);
       const varLabel = meta.varianceDays < 0 ? `Chậm ${Math.abs(meta.varianceDays)} ngày` : meta.varianceDays > 0 ? `Nhanh ${meta.varianceDays} ngày` : 'Đúng hạn';
-      return [v.name, v.unit, v.recentQty, v.cumulativeQty, v.contractQty, pct, meta.completionDate ? formatDateVN(meta.completionDate) : '', varLabel];
+      return [idx + 1, v.name, v.unit, v.recentQty, v.cumulativeQty, v.contractQty, pct, meta.completionDate ? formatDateVN(meta.completionDate) : '', varLabel];
     }),
     [],
     ['II.1. TỔNG HỢP KIẾN NGHỊ TỪ NHẬT KÝ GIÁM SÁT'],
