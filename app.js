@@ -1917,7 +1917,13 @@ function renderDocsView() {
                   ) : ''}
                 </td>
                 <td>
-                  <span class="badge ${d.status === 'Đã hoàn thành' ? 'badge-success' : d.status === 'Chờ phản hồi' ? 'badge-warning' : 'badge-info'}">${escapeHtml(d.status)}</span>
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <span class="badge ${d.status === 'Đã hoàn thành' ? 'badge-success' : d.status === 'Chờ phản hồi' ? 'badge-warning' : 'badge-info'}">${escapeHtml(d.status)}</span>
+                    <span class="no-print" style="display:inline-flex;gap:3px;">
+                      <button type="button" class="btn btn-xs btn-outline" style="padding:2px 6px;font-size:11px;" onclick="openDocModal('${d.id}')" title="Sửa công văn">✏️ Sửa</button>
+                      <button type="button" style="border:none;background:none;cursor:pointer;font-size:12px;color:#dc2626;padding:1px 3px;" onclick="deleteDoc('${d.id}')" title="Xóa công văn">🗑</button>
+                    </span>
+                  </div>
                 </td>
               </tr>
             `).join('')}
@@ -2229,79 +2235,116 @@ function submitTexoAiForm(e) {
   else finishSave('');
 }
 
-function openDocModal() {
-  openModal('Nhập / Upload công văn đi - đến', `
-    <form onsubmit="submitDocForm(event)">
+function openDocModal(editId) {
+  const existing = editId ? (appData.documents || []).find(d => d.id === editId) : null;
+  const dDir = (existing && existing.direction) || 'Đi';
+  const dDate = (existing && existing.date) || todayISO();
+  const dPartner = (existing && existing.partner) || 'Nhà thầu Delta';
+  const dStatus = (existing && existing.status) || 'Đang theo dõi';
+
+  openModal(existing ? `Sửa công văn — ${existing.number}` : 'Nhập / Upload công văn đi - đến', `
+    <form onsubmit="submitDocForm(event, '${existing ? existing.id : ''}')">
       <div class="form-grid">
         <div class="form-group">
           <label class="form-label">Phân loại</label>
           <select class="select" name="direction">
-            <option value="Đi">Công văn Đi</option>
-            <option value="Đến">Công văn Đến</option>
+            <option value="Đi" ${dDir === 'Đi' ? 'selected' : ''}>Công văn Đi</option>
+            <option value="Đến" ${dDir === 'Đến' ? 'selected' : ''}>Công văn Đến</option>
           </select>
         </div>
         <div class="form-group">
           <label class="form-label">Số hiệu văn bản</label>
-          <input class="input" type="text" name="number" placeholder="VD: 46/CV-TVGS94LD" required />
+          <input class="input" type="text" name="number" value="${escapeHtml(existing ? existing.number : '')}" placeholder="VD: 46/CV-TVGS94LD" required />
         </div>
         <div class="form-group">
           <label class="form-label">Ngày văn bản</label>
-          <input class="input" type="date" name="date" value="${todayISO()}" required />
+          <input class="input" type="date" name="date" value="${escapeHtml(dDate)}" required />
         </div>
         <div class="form-group">
           <label class="form-label">Đơn vị gửi / nhận</label>
-          <input class="input" type="text" name="partner" value="Nhà thầu Delta" required />
+          <input class="input" type="text" name="partner" value="${escapeHtml(dPartner)}" required />
         </div>
         <div class="form-group full">
           <label class="form-label">Trích yếu nội dung</label>
-          <textarea class="textarea" name="subject" required></textarea>
+          <textarea class="textarea" name="subject" required>${escapeHtml(existing ? existing.subject : '')}</textarea>
         </div>
         <div class="form-group">
           <label class="form-label">Trạng thái xử lý</label>
           <select class="select" name="status">
-            <option value="Đang theo dõi">Đang theo dõi</option>
-            <option value="Chờ phản hồi">Chờ phản hồi</option>
-            <option value="Đã hoàn thành">Đã hoàn thành</option>
+            <option value="Đang theo dõi" ${dStatus === 'Đang theo dõi' ? 'selected' : ''}>Đang theo dõi</option>
+            <option value="Chờ phản hồi" ${dStatus === 'Chờ phản hồi' ? 'selected' : ''}>Chờ phản hồi</option>
+            <option value="Đã hoàn thành" ${dStatus === 'Đã hoàn thành' ? 'selected' : ''}>Đã hoàn thành</option>
           </select>
         </div>
         <div class="form-group">
           <label class="form-label">Upload file công văn (PDF/DOCX/Ảnh)</label>
           <input class="input" type="file" id="docFileInput" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" />
+          ${existing && existing.attachmentName ? `<small style="color:#64748b;">Đang giữ file cũ: ${escapeHtml(existing.attachmentName)}. Chọn file mới nếu muốn thay.</small>` : ''}
         </div>
       </div>
       <div class="form-actions">
         <button type="button" class="btn btn-outline" onclick="closeModal()">Hủy</button>
-        <button type="submit" class="btn btn-primary">Lưu công văn</button>
+        <button type="submit" class="btn btn-primary">${existing ? 'Lưu thay đổi' : 'Lưu công văn'}</button>
       </div>
     </form>
   `);
 }
 
-function submitDocForm(e) {
+function submitDocForm(e, editId) {
   e.preventDefault();
   const fd = new FormData(e.target);
   const fileInput = document.getElementById('docFileInput');
   const file = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+  const existing = editId ? (appData.documents || []).find(d => d.id === editId) : null;
+
   const finishSave = (fileData) => {
-    appData.documents.unshift({
-      id: `CV-2026-${String(appData.documents.length + 46)}`,
-      direction: fd.get('direction'),
-      number: fd.get('number'),
-      date: fd.get('date'),
-      subject: fd.get('subject'),
-      partner: fd.get('partner'),
-      status: fd.get('status'),
-      source: file ? 'Upload file' : 'Nhập trực tiếp',
-      attachmentName: file ? file.name : '',
-      attachmentData: fileData || ''
-    });
-    saveAppData(appData);
-    closeModal();
-    showToast('Đã lưu công văn và file đính kèm!');
-    renderCurrentView();
+    if (existing) {
+      existing.direction = fd.get('direction');
+      existing.number = fd.get('number');
+      existing.date = fd.get('date');
+      existing.subject = fd.get('subject');
+      existing.partner = fd.get('partner');
+      existing.status = fd.get('status');
+      if (file) {
+        existing.source = 'Upload file';
+        existing.attachmentName = file.name;
+        existing.attachmentData = fileData || '';
+      }
+      saveAppData(appData);
+      closeModal();
+      showToast(`Đã cập nhật công văn "${existing.number}"!`);
+      renderCurrentView();
+    } else {
+      appData.documents.unshift({
+        id: `CV-2026-${Date.now().toString().slice(-5)}`,
+        direction: fd.get('direction'),
+        number: fd.get('number'),
+        date: fd.get('date'),
+        subject: fd.get('subject'),
+        partner: fd.get('partner'),
+        status: fd.get('status'),
+        source: file ? 'Upload file' : 'Nhập trực tiếp',
+        attachmentName: file ? file.name : '',
+        attachmentData: fileData || ''
+      });
+      saveAppData(appData);
+      closeModal();
+      showToast('Đã lưu công văn và file đính kèm!');
+      renderCurrentView();
+    }
   };
   if (file) readAttachmentFile(file, (dataUrl) => finishSave(dataUrl));
   else finishSave('');
+}
+
+function deleteDoc(id) {
+  const target = (appData.documents || []).find(d => d.id === id);
+  if (!target) return;
+  if (!confirm(`Xóa công văn "${target.number}"?`)) return;
+  appData.documents = (appData.documents || []).filter(d => d.id !== id);
+  saveAppData(appData);
+  showToast(`Đã xóa công văn "${target.number}".`);
+  renderCurrentView();
 }
 
 function exportSummaryCSV() {
