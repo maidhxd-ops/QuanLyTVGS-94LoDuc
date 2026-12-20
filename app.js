@@ -1887,7 +1887,8 @@ function renderDocsView() {
       <div class="card-header">
         <h4 class="card-title">III. Danh mục Công văn TVGS (${formatDateVN(reportFromDate)} → ${formatDateVN(reportToDate)})</h4>
       </div>
-      <div class="table-wrap">
+      <!-- Desktop Table -->
+      <div class="table-wrap report-vol-desktop">
         <table>
           <thead>
             <tr>
@@ -1901,7 +1902,7 @@ function renderDocsView() {
             </tr>
           </thead>
           <tbody>
-            ${filteredDocs.length === 0 ? '<tr><td colspan="7" class="empty-state">Chưa có công văn nào đến thời điểm này.</td></tr>' : filteredDocs.map(d => `
+            ${filteredDocs.length === 0 ? '<tr><td colspan="7" class="empty-state">Chưa có công văn nào trong kỳ báo cáo này.</td></tr>' : filteredDocs.map(d => `
               <tr>
                 <td><span class="badge ${d.direction === 'Đi' ? 'badge-info' : 'badge-neutral'}">CV ${escapeHtml(d.direction)}</span></td>
                 <td><strong>${escapeHtml(d.number)}</strong></td>
@@ -1929,6 +1930,38 @@ function renderDocsView() {
             `).join('')}
           </tbody>
         </table>
+      </div>
+
+      <!-- Mobile Compact Cards (100% vừa 1 màn hình điện thoại, không cuộn ngang) -->
+      <div class="report-vol-mobile">
+        ${filteredDocs.length === 0 ? '<div class="empty-state" style="padding:18px 8px;font-size:13.5px;">Chưa có công văn nào trong kỳ báo cáo này.</div>' : filteredDocs.map(d => `
+          <div class="vol-mobile-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;">
+              <div style="display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap;">
+                <span class="badge ${d.direction === 'Đi' ? 'badge-info' : 'badge-neutral'}" style="font-size:11.5px;">CV ${escapeHtml(d.direction)}</span>
+                <strong style="font-size:14.5px;color:#111827;">${escapeHtml(d.number)}</strong>
+              </div>
+              <span style="font-size:12.5px;color:#64748b;white-space:nowrap;">${formatDateVN(d.date)}</span>
+            </div>
+            <div style="font-size:14px;color:#1f2937;line-height:1.45;margin-bottom:6px;">${escapeHtml(d.subject)}</div>
+            <div style="font-size:12.5px;color:#475569;margin-bottom:7px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+              <span><strong>Đơn vị:</strong> ${escapeHtml(d.partner)}</span>
+              <span class="badge ${d.source === 'AI (Texo E)' ? 'badge-warning' : 'badge-neutral'}" style="font-size:11px;">${escapeHtml(d.source || 'Nhập trực tiếp')}</span>
+              ${d.attachmentName ? (
+                d.attachmentData
+                  ? `<button class="btn btn-xs btn-outline" style="color:var(--primary);font-size:12px;padding:3px 8px;" onclick="openAttachmentViewer('doc', '${d.id}')">👁 Xem file: ${escapeHtml(d.attachmentName)}</button>`
+                  : `<span style="font-size:12px;color:#64748b;">📎 ${escapeHtml(d.attachmentName)}</span>`
+              ) : ''}
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:6px;border-top:1px solid var(--border);">
+              <span class="badge ${d.status === 'Đã hoàn thành' ? 'badge-success' : d.status === 'Chờ phản hồi' ? 'badge-warning' : 'badge-info'}" style="font-size:12px;">${escapeHtml(d.status)}</span>
+              <div class="no-print" style="display:flex;align-items:center;gap:6px;">
+                <button type="button" class="btn btn-xs btn-outline" style="padding:4px 9px;font-size:12px;" onclick="openDocModal('${d.id}')">✏️ Sửa</button>
+                <button type="button" class="btn btn-xs btn-danger-outline" style="padding:4px 8px;font-size:12px;" onclick="deleteDoc('${d.id}')">🗑 Xóa</button>
+              </div>
+            </div>
+          </div>
+        `).join('')}
       </div>
     </div>
   `;
