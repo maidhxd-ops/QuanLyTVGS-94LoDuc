@@ -2027,6 +2027,9 @@ function deleteVolumeItem(volId) {
 
 function openVolumeModal(editId) {
   const existing = editId ? (appData.contractVolumes || []).find(v => v.id === editId) : null;
+  const existingVar = existing && existing.varianceDays !== undefined && existing.varianceDays !== '' ? Number(existing.varianceDays) : 0;
+  const varType = existingVar < 0 ? 'delay' : existingVar > 0 ? 'ahead' : 'ontime';
+  const varAbs = Math.abs(existingVar) || '';
   openModal(existing ? `Sửa hạng mục khối lượng — ${existing.name}` : 'Thêm hạng mục khối lượng theo Hợp đồng', `
     <form onsubmit="submitVolumeForm(event, '${existing ? existing.id : ''}')">
       <div class="form-grid">
@@ -2055,8 +2058,15 @@ function openVolumeModal(editId) {
           <input class="input" type="date" name="completionDate" value="${escapeHtml((existing && existing.completionDate) || '')}" />
         </div>
         <div class="form-group">
-          <label class="form-label">Nhanh / Chậm (ngày)</label>
-          <input class="input" type="number" name="varianceDays" value="${existing && existing.varianceDays !== undefined && existing.varianceDays !== '' ? existing.varianceDays : ''}" placeholder="VD: +2 (nhanh), -3 (chậm), 0" />
+          <label class="form-label">Trạng thái & Số ngày nhanh / chậm</label>
+          <div style="display:grid;grid-template-columns:1fr 90px;gap:6px;">
+            <select class="select" name="varianceType">
+              <option value="ontime" ${varType === 'ontime' ? 'selected' : ''}>Đúng hạn</option>
+              <option value="delay" ${varType === 'delay' ? 'selected' : ''}>Chậm (ngày)</option>
+              <option value="ahead" ${varType === 'ahead' ? 'selected' : ''}>Nhanh (ngày)</option>
+            </select>
+            <input class="input" type="number" inputmode="numeric" min="0" name="varianceAbsDays" value="${varAbs}" placeholder="Số ngày" />
+          </div>
         </div>
       </div>
       <div class="form-actions">
@@ -2072,8 +2082,9 @@ function submitVolumeForm(e, editId) {
   const fd = new FormData(e.target);
   if (!appData.contractVolumes) appData.contractVolumes = [];
   const existing = editId ? appData.contractVolumes.find(v => v.id === editId) : null;
-  const rawVar = (fd.get('varianceDays') || '').trim();
-  const parsedVar = rawVar === '' ? '' : Number(rawVar);
+  const vType = fd.get('varianceType') || 'ontime';
+  const vAbs = Math.abs(Number(fd.get('varianceAbsDays')) || 0);
+  const parsedVar = vType === 'delay' ? -vAbs : vType === 'ahead' ? vAbs : 0;
   if (existing) {
     existing.name = (fd.get('name') || '').trim();
     existing.unit = (fd.get('unit') || '').trim();
