@@ -1812,21 +1812,24 @@ function renderDocsView() {
 
   return `
     <div class="report-summary-box" style="margin-bottom:20px;">
-      <div class="card-header" style="margin-bottom:10px;align-items:flex-start;">
+      <div class="card-header report-top-header" style="margin-bottom:10px;align-items:flex-start;">
         <div>
-          <h3 class="card-title">BÁO CÁO TUẦN TƯ VẤN GIÁM SÁT — ${escapeHtml(appData.project.name)}</h3>
-          <p style="font-size:12.5px;color:#64748b;">Kỳ báo cáo (Thứ 3 → Thứ 3): từ <strong>${formatDateVN(reportFromDate)}</strong> đến <strong>${formatDateVN(reportToDate)}</strong></p>
+          <h3 class="card-title">BÁO CÁO TUẦN TVGS — ${escapeHtml(appData.project.name)}</h3>
+          <p style="font-size:12px;color:#64748b;">Kỳ (T3 → T3): <strong>${formatDateVN(reportFromDate)}</strong> → <strong>${formatDateVN(reportToDate)}</strong></p>
         </div>
-        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;" class="no-print">
-          <button class="btn btn-xs btn-outline" onclick="shiftReportWeek(-7)" title="Lùi 1 tuần (T3 → T3)">◀ Tuần trước</button>
-          <span style="font-size:12px;color:#475569;font-weight:600;">Từ:</span>
-          <input class="input" type="date" style="padding:5px 8px;font-size:12px;" value="${reportFromDate}" onchange="viewFilters.reportFromDate=this.value;renderCurrentView()" />
-          <span style="font-size:12px;color:#475569;font-weight:600;">Đến:</span>
-          <input class="input" type="date" style="padding:5px 8px;font-size:12px;" value="${reportToDate}" onchange="viewFilters.reportToDate=this.value;renderCurrentView()" />
-          <button class="btn btn-xs btn-outline" onclick="shiftReportWeek(7)" title="Tiến 1 tuần (T3 → T3)">Tuần sau ▶</button>
-          <button class="btn btn-xs btn-outline" style="color:var(--primary);border-color:#bfdbfe;" onclick="resetReportToCurrentTuesdayWeek()">Tuần này (T3→T3)</button>
-          <button class="btn btn-sm btn-outline" onclick="exportSummaryCSV()">⬇ Xuất Excel (CSV)</button>
-          <button class="btn btn-sm btn-primary" onclick="window.print()">🖨 In / Lưu PDF</button>
+        <div class="report-controls no-print">
+          <div class="report-date-row">
+            <input class="input" type="date" value="${reportFromDate}" onchange="viewFilters.reportFromDate=this.value;renderCurrentView()" />
+            <span style="font-size:12px;color:#64748b;font-weight:600;">→</span>
+            <input class="input" type="date" value="${reportToDate}" onchange="viewFilters.reportToDate=this.value;renderCurrentView()" />
+          </div>
+          <div class="report-btn-row">
+            <button class="btn btn-xs btn-outline" onclick="shiftReportWeek(-7)">◀ Tuần trước</button>
+            <button class="btn btn-xs btn-outline" style="color:var(--primary);border-color:#a7d7c5;" onclick="resetReportToCurrentTuesdayWeek()">Tuần này</button>
+            <button class="btn btn-xs btn-outline" onclick="shiftReportWeek(7)">Tuần sau ▶</button>
+            <button class="btn btn-xs btn-outline" onclick="exportSummaryCSV()">⬇ Excel</button>
+            <button class="btn btn-xs btn-primary" onclick="window.print()">🖨 In / PDF</button>
+          </div>
         </div>
       </div>
 
@@ -1843,13 +1846,14 @@ function renderDocsView() {
           <h4 class="card-title">I. Khối lượng thi công thực tế & Lũy kế so với Hợp đồng</h4>
           <button class="btn btn-xs btn-primary no-print" onclick="openVolumeModal()">+ Thêm hạng mục HĐ</button>
         </div>
-        <div class="table-wrap">
+        <!-- Desktop Table -->
+        <div class="table-wrap report-vol-desktop">
           <table style="width:100%;">
             <thead>
               <tr>
                 <th style="padding:9px 8px;">Hạng mục thi công</th>
                 <th style="padding:9px 8px;width:64px;">ĐVT</th>
-                <th style="padding:9px 8px;width:170px;">Thực hiện mới nhất</th>
+                <th style="padding:9px 8px;width:165px;">Thực hiện mới nhất</th>
                 <th style="padding:9px 8px;width:95px;text-align:right;">Lũy kế</th>
                 <th style="padding:9px 8px;width:95px;text-align:right;">Tổng HĐ</th>
                 <th style="padding:9px 8px;width:155px;">Tỷ lệ hoàn thành</th>
@@ -1874,7 +1878,7 @@ function renderDocsView() {
                     <td style="padding:9px 8px;">${escapeHtml(v.unit)}</td>
                     <td style="padding:9px 8px;">
                       <div class="no-print" style="display:flex;align-items:center;gap:4px;">
-                        <input class="input" type="number" step="any" min="0" id="volAdd_${v.id}" placeholder="Nhập số..." style="width:82px;padding:4px 7px;font-size:12.5px;" onkeydown="if(event.key==='Enter'){event.preventDefault();addInlineVolume('${v.id}');}" />
+                        <input class="input" type="number" step="any" min="0" id="volAdd_${v.id}" placeholder="SL..." style="width:74px;padding:4px 7px;font-size:12.5px;" onkeydown="if(event.key==='Enter'){event.preventDefault();addInlineVolume('${v.id}');}" />
                         <button type="button" class="btn btn-xs btn-primary" style="padding:4px 8px;" onclick="addInlineVolume('${v.id}')">+ Cộng</button>
                       </div>
                       <div style="font-size:11.5px;color:#64748b;margin-top:3px;">Gần nhất: <strong>+${Number(v.recentQty || 0).toLocaleString('vi-VN')}</strong> ${escapeHtml(v.unit)}</div>
@@ -1894,6 +1898,38 @@ function renderDocsView() {
               }).join('')}
             </tbody>
           </table>
+        </div>
+
+        <!-- Mobile Compact Cards (100% vừa màn hình điện thoại, không cần cuộn ngang) -->
+        <div class="report-vol-mobile">
+          ${volumes.length === 0 ? '<div class="empty-state" style="padding:18px 8px;font-size:12.5px;">Chưa có hạng mục khối lượng hợp đồng.</div>' : volumes.map(v => {
+            const pct = v.contractQty > 0 ? Math.min(100, (v.cumulativeQty / v.contractQty) * 100) : 0;
+            const pctText = pct.toFixed(1) + '%';
+            return `
+              <div class="vol-mobile-card">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                  <div style="display:flex;align-items:center;gap:4px;min-width:0;">
+                    <strong style="font-size:13px;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(v.name)}</strong>
+                    <button type="button" class="no-print" style="border:none;background:none;cursor:pointer;font-size:11.5px;padding:0 2px;" onclick="openVolumeModal('${v.id}')" title="Sửa">✏️</button>
+                    <button type="button" class="no-print" style="border:none;background:none;cursor:pointer;font-size:11.5px;padding:0 2px;" onclick="deleteVolumeItem('${v.id}')" title="Xóa">🗑</button>
+                  </div>
+                  <div style="font-size:12.5px;font-weight:700;color:var(--primary);white-space:nowrap;">
+                    ${Number(v.cumulativeQty || 0).toLocaleString('vi-VN')}/${Number(v.contractQty || 0).toLocaleString('vi-VN')} ${escapeHtml(v.unit)} <span style="color:#475569;">(${pctText})</span>
+                  </div>
+                </div>
+                <div class="progress-track" style="height:6px;margin:6px 0;">
+                  <div class="progress-fill" style="width:${pct}%;background:${pct >= 100 ? '#15803d' : '#144d3f'};"></div>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <span style="font-size:11px;color:#64748b;">Mới nhất: <strong>+${Number(v.recentQty || 0).toLocaleString('vi-VN')} ${escapeHtml(v.unit)}</strong> • ${formatDateVN(v.updatedDate)}</span>
+                  <div class="no-print" style="display:flex;align-items:center;gap:4px;">
+                    <input class="input" type="number" step="any" min="0" id="volAddMob_${v.id}" placeholder="SL..." style="width:64px;padding:3px 6px;font-size:12px;" onkeydown="if(event.key==='Enter'){event.preventDefault();addInlineVolume('${v.id}', 'volAddMob_${v.id}');}" />
+                    <button type="button" class="btn btn-xs btn-primary" style="padding:3px 7px;font-size:11px;" onclick="addInlineVolume('${v.id}', 'volAddMob_${v.id}')">+ Cộng</button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')}
         </div>
       </div>
 
@@ -2082,8 +2118,8 @@ function deleteGeneralRec(id) {
   renderCurrentView();
 }
 
-function addInlineVolume(volId) {
-  const input = document.getElementById(`volAdd_${volId}`);
+function addInlineVolume(volId, inputId) {
+  const input = document.getElementById(inputId || `volAdd_${volId}`);
   const added = input ? Number(input.value) : 0;
   if (!added || added <= 0) {
     showToast('Vui lòng nhập số khối lượng thực hiện mới nhất (> 0) để cộng dồn.');
