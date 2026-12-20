@@ -396,12 +396,13 @@ function renderDashboard() {
                 const meta = getVolumeScheduleMeta(v);
                 const varBadge = renderVolumeVarianceBadge(meta.varianceDays, true);
                 return `
-                  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;padding:3px 0;border-bottom:1px solid rgba(255,255,255,0.08);">
+                  <div onclick="switchView('docs')" title="Bấm để xem chi tiết trong Báo cáo" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.08);">
                     <strong style="color:#ffffff;">${escapeHtml(v.name)}</strong>
                     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                       <span style="color:#d1e7df;font-weight:600;">
                         ${cum.toLocaleString('vi-VN')}${total > 0 ? ' / ' + total.toLocaleString('vi-VN') : ''} ${escapeHtml(v.unit || '')}${pctText ? ` (${pctText})` : ''}
                       </span>
+                      ${meta.completionDate ? `<span style="font-size:11.5px;color:#a7d7c5;white-space:nowrap;">• HT: ${formatDateVN(meta.completionDate)}</span>` : ''}
                       ${varBadge}
                     </div>
                   </div>
