@@ -773,13 +773,13 @@ function openDiaryModal(editId) {
   const dContractor = (existing && existing.contractor) || 'Nhà thầu Delta';
   const dWorkItem = (existing && existing.workItem) || 'Cọc khoan nhồi và Tường vây';
 
-  openModal(existing ? `Sửa nhật ký giám sát — ${existing.id}` : 'Nhập nhật ký giám sát', `
-    <form onsubmit="submitDiaryForm(event, '${existing ? existing.id : ''}')">
-      <div style="margin-bottom:12px;">
-        <button type="button" id="diaryMetaToggleBtn" class="btn btn-outline btn-sm" style="width:100%;justify-content:space-between;background:#f8fafc;font-size:12.5px;color:#334155;" onclick="toggleDiaryMetaBox()">
+  openModal(existing ? `Sửa nhật ký — ${existing.id}` : 'Nhập nhật ký giám sát', `
+    <form class="diary-compact-form" onsubmit="submitDiaryForm(event, '${existing ? existing.id : ''}')">
+      <div style="margin-bottom:8px;">
+        <button type="button" id="diaryMetaToggleBtn" class="btn btn-outline btn-xs" style="width:100%;justify-content:space-between;background:#f8fafc;font-size:12px;color:#334155;padding:6px 10px;" onclick="toggleDiaryMetaBox()">
           ⚙ Thông tin chung (${escapeHtml(dDisc)} • ${escapeHtml(dContractor)} • ${escapeHtml(dWorkItem)}) ▾
         </button>
-        <div id="diaryMetaCollapse" class="form-grid" style="display:none;margin-top:10px;padding:12px;background:#f8fafc;border:1px solid var(--border);border-radius:8px;">
+        <div id="diaryMetaCollapse" class="form-grid" style="display:none;margin-top:8px;padding:10px;background:#f8fafc;border:1px solid var(--border);border-radius:8px;">
           <div class="form-group">
             <label class="form-label">Ngày ghi nhận</label>
             <input class="input" type="date" name="date" value="${escapeHtml(dDate)}" />
@@ -811,60 +811,61 @@ function openDiaryModal(editId) {
         </div>
       </div>
 
-      <div class="form-grid">
-        <div class="form-group full">
-          <label class="form-label">1. Nội dung giám sát thi công</label>
-          <textarea class="textarea" style="min-height:95px;" name="summary" placeholder="Ghi nhận nội dung giám sát thi công, vị trí và khối lượng thực hiện trong ngày...">${escapeHtml(existing ? existing.summary : '')}</textarea>
+      <div class="diary-two-col">
+        <!-- Cột trái: Nội dung giám sát & Kiến nghị -->
+        <div>
+          <div class="form-group">
+            <label class="form-label" style="color:#144d3f;">1. Nội dung giám sát thi công</label>
+            <textarea class="textarea" name="summary" placeholder="Ghi nhận nội dung giám sát thi công, vị trí và khối lượng thực hiện trong ngày...">${escapeHtml(existing ? existing.summary : '')}</textarea>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" style="color:#144d3f;">2. Kiến nghị của Kỹ sư TVGS</label>
+            <textarea class="textarea" style="min-height:105px;" name="recGeneral" placeholder="Gợi ý ghi kiến nghị:&#10;- Kỹ thuật nhà thầu: bản vẽ, biện pháp, nghiệm thu...&#10;- Nhân công: quân số, tay nghề, an toàn lao động...&#10;- Vật tư: chủng loại, CO/CQ, tập kết, bảo quản...&#10;- Máy móc thiết bị: vận hành, kiểm định, tiến độ...">${escapeHtml(getDiaryRecommendationText(existing))}</textarea>
+          </div>
         </div>
 
-        <div class="form-group full">
-          <div style="background:#f6f8f7;border:1px solid var(--border);border-radius:10px;padding:12px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
-              <label class="form-label" style="margin:0;color:#144d3f;">📊 Số lượng hoàn thành trong ngày (tự động cộng dồn vào Báo cáo & Tổng quan)</label>
-              <button type="button" class="btn btn-xs btn-outline" onclick="addCustomDiaryVolumeRow()">+ Thêm hạng mục khác</button>
+        <!-- Cột phải: Khối lượng, Nhân công & Đính kèm -->
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div class="diary-compact-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap;">
+              <label class="form-label" style="margin:0;color:#144d3f;">📊 Khối lượng trong ngày</label>
+              <button type="button" class="btn btn-xs btn-outline" style="padding:2px 7px;font-size:11px;" onclick="addCustomDiaryVolumeRow()">+ Hạng mục</button>
             </div>
-            <div id="diaryVolumesContainer" style="display:flex;flex-direction:column;gap:7px;">
+            <div id="diaryVolumesContainer" style="display:flex;flex-direction:column;gap:5px;">
               ${buildDiaryVolumeRowsHtml(existing)}
             </div>
           </div>
-        </div>
 
-        <div class="form-group full">
-          <div style="background:#f6f8f7;border:1px solid var(--border);border-radius:10px;padding:12px;">
-            <label class="form-label" style="margin:0 0 8px 0;color:#144d3f;display:block;">👷 Theo dõi nhân công nhà thầu</label>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="diary-compact-box">
+            <label class="form-label" style="margin:0 0 6px 0;color:#144d3f;display:block;">👷 Theo dõi nhân công nhà thầu</label>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
               <div>
-                <label class="form-label" style="font-size:12px;color:#475569;">Số công nhân thực tế</label>
-                <input class="input" style="width:100%;" type="number" min="0" name="workersActual" value="${existing && existing.workers ? existing.workers : ''}" placeholder="VD: 35" />
+                <label class="form-label" style="font-size:11px;color:#475569;">Thực tế (người)</label>
+                <input class="input" style="width:100%;padding:5px 8px;font-size:12.5px;" type="number" min="0" name="workersActual" value="${existing && existing.workers ? existing.workers : ''}" placeholder="VD: 35" />
               </div>
               <div>
-                <label class="form-label" style="font-size:12px;color:#475569;">Số công nhân yêu cầu</label>
-                <input class="input" style="width:100%;" type="number" min="0" name="workersRequired" value="${existing && existing.workersRequired ? existing.workersRequired : ''}" placeholder="VD: 50" />
+                <label class="form-label" style="font-size:11px;color:#475569;">Yêu cầu (người)</label>
+                <input class="input" style="width:100%;padding:5px 8px;font-size:12.5px;" type="number" min="0" name="workersRequired" value="${existing && existing.workersRequired ? existing.workersRequired : ''}" placeholder="VD: 50" />
               </div>
             </div>
           </div>
-        </div>
 
-        <div class="form-section-title">2. Kiến nghị của Kỹ sư TVGS</div>
-
-        <div class="form-group full">
-          <label class="form-label">Nội dung kiến nghị chung</label>
-          <textarea class="textarea" style="min-height:115px;" name="recGeneral" placeholder="Gợi ý ghi kiến nghị:&#10;- Về kỹ thuật nhà thầu: tuân thủ bản vẽ, biện pháp thi công, nghiệm thu, chất lượng...&#10;- Về nhân công: quân số, tay nghề, kỷ luật, bảo hộ & an toàn lao động...&#10;- Về vật tư: chủng loại, chứng chỉ CO/CQ, tập kết & bảo quản vật tư...&#10;- Về máy móc thiết bị: tình trạng vận hành, kiểm định an toàn, đáp ứng tiến độ...">${escapeHtml(getDiaryRecommendationText(existing))}</textarea>
-        </div>
-
-        <div class="form-group full">
-          <label class="form-label">Đính kèm thêm ảnh hiện trường hoặc file (giữ nguyên các file cũ, chọn được nhiều file)</label>
-          <div id="diaryExistingAttachmentsList">${renderEditingDiaryAttachmentsHtml()}</div>
-          <input class="input" type="file" id="diaryImageInput" accept="image/*,.pdf,.doc,.docx,.xlsx,.xls" multiple />
+          <div class="diary-compact-box">
+            <label class="form-label" style="margin:0 0 5px 0;color:#144d3f;display:block;">📎 Đính kèm ảnh / file (giữ nguyên file cũ)</label>
+            <div id="diaryExistingAttachmentsList">${renderEditingDiaryAttachmentsHtml()}</div>
+            <input class="input" style="width:100%;padding:5px 8px;font-size:12px;" type="file" id="diaryImageInput" accept="image/*,.pdf,.doc,.docx,.xlsx,.xls" multiple />
+          </div>
         </div>
       </div>
+
       <div class="form-actions" style="justify-content:space-between;">
         <div>
           ${existing && hasPermission('manage_docs') ? `<button type="button" class="btn btn-xs btn-danger-outline" onclick="closeModal();deleteDiary('${existing.id}')">Xóa nhật ký</button>` : ''}
         </div>
-        <div style="display:flex;gap:10px;">
-          <button type="button" class="btn btn-outline" onclick="closeModal()">Hủy</button>
-          <button type="submit" class="btn btn-primary">${existing ? 'Lưu thay đổi' : 'Lưu nhật ký'}</button>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">Hủy</button>
+          <button type="submit" class="btn btn-primary btn-sm">${existing ? 'Lưu thay đổi' : 'Lưu nhật ký'}</button>
         </div>
       </div>
     </form>

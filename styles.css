@@ -1006,8 +1006,80 @@ tr:hover td {
   background: #fff;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 16px 18px;
+  padding: 13px 15px;
   box-shadow: var(--shadow-sm);
+}
+
+/* Compact 1-screen Diary Modal Layout */
+.modal-box:has(.diary-compact-form) {
+  max-width: 820px;
+}
+
+.diary-two-col {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 12px;
+  align-items: start;
+}
+
+.diary-compact-box {
+  background: #f6f8f7;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 9px 11px;
+}
+
+.diary-compact-form .form-group {
+  margin-bottom: 8px;
+  gap: 4px;
+}
+
+.diary-compact-form .form-label {
+  font-size: 12px;
+}
+
+.diary-compact-form .textarea {
+  min-height: 82px;
+  padding: 7px 10px;
+  font-size: 13px;
+}
+
+.diary-compact-form .form-actions {
+  margin-top: 10px;
+  padding-top: 10px;
+}
+
+@media (max-width: 768px) {
+  .modal-box:has(.diary-compact-form) {
+    max-width: 100%;
+    max-height: 95vh;
+  }
+  .modal-box:has(.diary-compact-form) .modal-header {
+    padding: 10px 14px;
+  }
+  .modal-box:has(.diary-compact-form) .modal-title {
+    font-size: 14.5px;
+  }
+  .modal-box:has(.diary-compact-form) .modal-body {
+    padding: 10px 12px;
+  }
+  .diary-two-col {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .diary-compact-box {
+    padding: 8px 9px;
+  }
+  .diary-compact-form .form-group {
+    margin-bottom: 6px;
+  }
+  .diary-compact-form .textarea {
+    min-height: 60px;
+    font-size: 12.5px;
+  }
+  .attached-img {
+    max-height: 110px;
+  }
 }
 
 .ncr-card {
@@ -1135,10 +1207,10 @@ tr:hover td {
 }
 
 .attached-img {
-  max-height: 180px;
+  max-height: 130px;
   border-radius: 8px;
   border: 1px solid var(--border);
-  margin-top: 8px;
+  margin-top: 6px;
   object-fit: cover;
 }
 
