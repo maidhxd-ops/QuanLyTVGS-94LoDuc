@@ -483,63 +483,119 @@ function renderDashboard() {
           <button class="btn btn-xs btn-accent" onclick="openScheduleModal()">📤 Upload / Thêm mốc</button>
         </div>
       </div>
-      <div class="table-wrap">
-        <table>
+      <!-- Desktop Table (co gọn 5 cột vừa khít màn hình, sửa trực tiếp Mốc bắt đầu / kết thúc) -->
+      <div class="table-wrap report-vol-desktop">
+        <table style="width:100%;font-size:12.5px;">
           <thead>
             <tr>
-              <th>Hạng mục & Nhà thầu</th>
-              <th>Mốc bắt đầu</th>
-              <th>Mốc kết thúc</th>
-              <th style="min-width:170px;">Kế hoạch vs Thực tế</th>
-              <th>Chênh lệch</th>
-              <th>Trạng thái</th>
-              <th>Ghi chú</th>
-              <th>Thao tác</th>
+              <th style="padding:7px 6px;">Hạng mục & Nhà thầu</th>
+              <th style="padding:7px 6px;width:128px;">Mốc bắt đầu</th>
+              <th style="padding:7px 6px;width:128px;">Mốc kết thúc</th>
+              <th style="padding:7px 6px;width:165px;">Kế hoạch vs Thực tế</th>
+              <th style="padding:7px 6px;width:130px;text-align:center;">Chênh lệch & Trạng thái</th>
             </tr>
           </thead>
           <tbody>
-            ${filteredSchedules.length === 0 ? '<tr><td colspan="8" class="empty-state">Chưa có hạng mục tiến độ. Bấm "+ Thêm mốc tiến độ / Upload file" để nạp từ PDF/Excel.</td></tr>' : filteredSchedules.map(item => {
+            ${filteredSchedules.length === 0 ? '<tr><td colspan="5" class="empty-state">Chưa có hạng mục tiến độ. Bấm "Upload / Thêm mốc" để nạp từ PDF/Excel.</td></tr>' : filteredSchedules.map(item => {
               const diffPct = item.actualPct - item.plannedPct;
-              const barColor = item.status === 'Chậm tiến độ' ? '#ef4444' : item.status === 'Nguy cơ chậm' ? '#f59e0b' : '#10b981';
+              const barColor = item.status === 'Chậm tiến độ' ? '#ef4444' : item.status === 'Nguy cơ chậm' ? '#f59e0b' : '#144d3f';
               const varText = item.varianceDays < 0
-                ? `<span style="color:#dc2626;font-weight:700;">Chậm ${Math.abs(item.varianceDays)} ngày</span>`
+                ? `<span style="color:#dc2626;font-weight:700;font-size:12px;">Chậm ${Math.abs(item.varianceDays)} ngày</span>`
                 : item.varianceDays > 0
-                  ? `<span style="color:#059669;font-weight:700;">Sớm ${item.varianceDays} ngày</span>`
-                  : `<span style="color:#475569;font-weight:600;">Đúng hạn</span>`;
+                  ? `<span style="color:#15803d;font-weight:700;font-size:12px;">Sớm ${item.varianceDays} ngày</span>`
+                  : `<span style="color:#475569;font-weight:600;font-size:12px;">Đúng hạn</span>`;
               return `
                 <tr>
-                  <td>
-                    <div style="font-weight:700;color:var(--text-main);">${escapeHtml(item.packageName)}</div>
-                    <div style="font-size:12px;color:var(--primary);font-weight:600;margin-top:2px;">${escapeHtml(item.contractor)}</div>
+                  <td style="padding:7px 6px;">
+                    <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                      <strong style="color:var(--text-main);font-size:13px;">${escapeHtml(item.packageName)}</strong>
+                      <span class="no-print" style="display:inline-flex;gap:2px;">
+                        <button type="button" style="border:none;background:none;cursor:pointer;font-size:11.5px;color:#64748b;padding:1px 2px;" onclick="openUpdateScheduleModal('${item.id}')" title="Cập nhật tiến độ">✏️</button>
+                        ${hasPermission('manage_docs') ? `<button type="button" style="border:none;background:none;cursor:pointer;font-size:11.5px;color:#dc2626;padding:1px 2px;" onclick="deleteSchedule('${item.id}')" title="Xóa hạng mục">🗑</button>` : ''}
+                      </span>
+                    </div>
+                    <div style="font-size:11.5px;color:var(--primary);font-weight:600;">${escapeHtml(item.contractor)}</div>
+                    ${item.note ? `<div style="font-size:11px;color:#64748b;margin-top:2px;">${escapeHtml(item.note)}</div>` : ''}
                   </td>
-                  <td style="white-space:nowrap;font-size:12.5px;">${formatDateVN(item.startDate)}</td>
-                  <td style="white-space:nowrap;font-size:12.5px;"><strong>${formatDateVN(item.endDate)}</strong></td>
-                  <td>
-                    <div style="font-size:11.5px;color:#64748b;display:flex;justify-content:space-between;margin-bottom:3px;">
+                  <td style="padding:7px 6px;">
+                    <input class="input" type="date" value="${escapeHtml(item.startDate || '')}" style="width:118px;padding:3px 5px;font-size:11.5px;" onchange="updateScheduleDateInline('${item.id}', 'startDate', this.value)" title="Bấm để sửa Mốc bắt đầu" />
+                  </td>
+                  <td style="padding:7px 6px;">
+                    <input class="input" type="date" value="${escapeHtml(item.endDate || '')}" style="width:118px;padding:3px 5px;font-size:11.5px;font-weight:600;" onchange="updateScheduleDateInline('${item.id}', 'endDate', this.value)" title="Bấm để sửa Mốc kết thúc" />
+                  </td>
+                  <td style="padding:7px 6px;">
+                    <div style="font-size:11px;color:#64748b;display:flex;justify-content:space-between;margin-bottom:3px;">
                       <span>KH: <strong>${item.plannedPct}%</strong></span>
                       <span>TT: <strong style="color:${barColor}">${item.actualPct}%</strong> (${diffPct >= 0 ? '+' : ''}${diffPct}%)</span>
                     </div>
-                    <div class="progress-track" style="height:5px;margin-bottom:4px;">
+                    <div class="progress-track" style="height:4px;margin-bottom:3px;">
                       <div class="progress-fill" style="width:${item.plannedPct}%;background:#94a3b8;"></div>
                     </div>
-                    <div class="progress-track" style="height:7px;">
+                    <div class="progress-track" style="height:6px;">
                       <div class="progress-fill" style="width:${item.actualPct}%;background:${barColor};"></div>
                     </div>
                   </td>
-                  <td style="white-space:nowrap;">${varText}</td>
-                  <td>${renderScheduleStatusBadge(item.status)}</td>
-                  <td style="font-size:12px;color:#475569;max-width:240px;">${escapeHtml(item.note || '—')}</td>
-                  <td>
-                    <div style="display:flex;gap:6px;">
-                      <button class="btn btn-xs btn-outline" onclick="openUpdateScheduleModal('${item.id}')">Cập nhật</button>
-                      ${hasPermission('manage_docs') ? `<button class="btn btn-xs btn-danger-outline" onclick="deleteSchedule('${item.id}')">Xóa</button>` : ''}
-                    </div>
+                  <td style="padding:7px 6px;text-align:center;">
+                    <div style="margin-bottom:3px;">${varText}</div>
+                    <div>${renderScheduleStatusBadge(item.status)}</div>
                   </td>
                 </tr>
               `;
             }).join('')}
           </tbody>
         </table>
+      </div>
+
+      <!-- Mobile Compact Cards (xem full trên màn hình điện thoại, sửa trực tiếp ngày) -->
+      <div class="report-vol-mobile">
+        ${filteredSchedules.length === 0 ? '<div class="empty-state" style="padding:18px 8px;font-size:12.5px;">Chưa có hạng mục tiến độ. Bấm "Upload / Thêm mốc" để nạp từ PDF/Excel.</div>' : filteredSchedules.map(item => {
+          const diffPct = item.actualPct - item.plannedPct;
+          const barColor = item.status === 'Chậm tiến độ' ? '#ef4444' : item.status === 'Nguy cơ chậm' ? '#f59e0b' : '#144d3f';
+          const varText = item.varianceDays < 0
+            ? `<span style="color:#dc2626;font-weight:700;font-size:11.5px;">Chậm ${Math.abs(item.varianceDays)} ngày</span>`
+            : item.varianceDays > 0
+              ? `<span style="color:#15803d;font-weight:700;font-size:11.5px;">Sớm ${item.varianceDays} ngày</span>`
+              : `<span style="color:#475569;font-weight:600;font-size:11.5px;">Đúng hạn</span>`;
+          return `
+            <div class="vol-mobile-card">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;margin-bottom:6px;">
+                <div style="min-width:0;">
+                  <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
+                    <strong style="font-size:13px;color:#111827;">${escapeHtml(item.packageName)}</strong>
+                    <button type="button" style="border:none;background:none;cursor:pointer;font-size:11.5px;padding:0 2px;" onclick="openUpdateScheduleModal('${item.id}')" title="Cập nhật">✏️</button>
+                    ${hasPermission('manage_docs') ? `<button type="button" style="border:none;background:none;cursor:pointer;font-size:11.5px;padding:0 2px;" onclick="deleteSchedule('${item.id}')" title="Xóa">🗑</button>` : ''}
+                  </div>
+                  <div style="font-size:11.5px;color:var(--primary);font-weight:600;">${escapeHtml(item.contractor)}</div>
+                </div>
+                <div style="text-align:right;flex-shrink:0;">
+                  <div>${renderScheduleStatusBadge(item.status)}</div>
+                  <div style="margin-top:2px;">${varText}</div>
+                </div>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
+                <div>
+                  <label style="display:block;font-size:10.5px;color:#64748b;margin-bottom:2px;">Mốc bắt đầu</label>
+                  <input class="input" type="date" value="${escapeHtml(item.startDate || '')}" style="width:100%;padding:3px 5px;font-size:11.5px;" onchange="updateScheduleDateInline('${item.id}', 'startDate', this.value)" />
+                </div>
+                <div>
+                  <label style="display:block;font-size:10.5px;color:#64748b;margin-bottom:2px;">Mốc kết thúc</label>
+                  <input class="input" type="date" value="${escapeHtml(item.endDate || '')}" style="width:100%;padding:3px 5px;font-size:11.5px;font-weight:600;" onchange="updateScheduleDateInline('${item.id}', 'endDate', this.value)" />
+                </div>
+              </div>
+              <div style="font-size:11px;color:#64748b;display:flex;justify-content:space-between;margin-bottom:3px;">
+                <span>KH: <strong>${item.plannedPct}%</strong></span>
+                <span>TT: <strong style="color:${barColor}">${item.actualPct}%</strong> (${diffPct >= 0 ? '+' : ''}${diffPct}%)</span>
+              </div>
+              <div class="progress-track" style="height:4px;margin-bottom:3px;">
+                <div class="progress-fill" style="width:${item.plannedPct}%;background:#94a3b8;"></div>
+              </div>
+              <div class="progress-track" style="height:6px;">
+                <div class="progress-fill" style="width:${item.actualPct}%;background:${barColor};"></div>
+              </div>
+              ${item.note ? `<div style="font-size:11px;color:#64748b;margin-top:5px;">${escapeHtml(item.note)}</div>` : ''}
+            </div>
+          `;
+        }).join('')}
       </div>
     </div>
 
@@ -3191,12 +3247,29 @@ function submitScheduleForm(e) {
   renderCurrentView();
 }
 
+function updateScheduleDateInline(id, field, val) {
+  const item = (appData.contractorSchedules || []).find(i => i.id === id);
+  if (!item || !val) return;
+  item[field] = val;
+  saveAppData(appData);
+  showToast(`Đã cập nhật ${field === 'startDate' ? 'Mốc bắt đầu' : 'Mốc kết thúc'} (${formatDateVN(val)}) cho "${item.packageName}".`);
+  renderCurrentView();
+}
+
 function openUpdateScheduleModal(id) {
   const item = (appData.contractorSchedules || []).find(i => i.id === id);
   if (!item) return;
   openModal(`Cập nhật tiến độ — ${item.packageName}`, `
     <form onsubmit="submitUpdateScheduleForm(event, '${item.id}')">
       <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Mốc bắt đầu</label>
+          <input class="input" type="date" name="startDate" value="${escapeHtml(item.startDate || '')}" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Mốc kết thúc</label>
+          <input class="input" type="date" name="endDate" value="${escapeHtml(item.endDate || '')}" />
+        </div>
         <div class="form-group">
           <label class="form-label">% Kế hoạch hiện tại</label>
           <input class="input" type="number" min="0" max="100" name="plannedPct" value="${item.plannedPct}" required />
@@ -3236,6 +3309,8 @@ function submitUpdateScheduleForm(e, id) {
   const fd = new FormData(e.target);
   const item = (appData.contractorSchedules || []).find(i => i.id === id);
   if (!item) return;
+  if (fd.get('startDate')) item.startDate = fd.get('startDate');
+  if (fd.get('endDate')) item.endDate = fd.get('endDate');
   item.plannedPct = Number(fd.get('plannedPct')) || 0;
   item.actualPct = Number(fd.get('actualPct')) || 0;
   item.varianceDays = Number(fd.get('varianceDays')) || 0;
