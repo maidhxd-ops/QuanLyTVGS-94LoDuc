@@ -379,7 +379,7 @@ function renderDashboard() {
         </div>
         <div class="nf-hero-actions">
           <button class="nf-hero-btn-ghost" onclick="switchView('docs')">Xem báo cáo tuần</button>
-          <button class="nf-hero-btn" onclick="switchView('diary')">📝 Nhật ký giám sát</button>
+          <button class="nf-hero-btn" onclick="openDiaryModal()">📝 Ghi nhật ký giám sát</button>
         </div>
       </div>
     </div>
