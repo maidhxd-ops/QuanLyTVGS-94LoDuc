@@ -1639,39 +1639,50 @@ function renderDocsView() {
           <button class="btn btn-xs btn-primary no-print" onclick="openVolumeModal()">+ Thêm hạng mục HĐ</button>
         </div>
         <div class="table-wrap">
-          <table>
+          <table style="width:100%;">
             <thead>
               <tr>
-                <th>Hạng mục thi công</th>
-                <th>ĐVT</th>
-                <th>Thực hiện mới nhất</th>
-                <th>Lũy kế thực hiện</th>
-                <th>Tổng theo Hợp đồng</th>
-                <th style="min-width:150px;">Tỷ lệ hoàn thành</th>
-                <th class="no-print">Cập nhật</th>
+                <th style="padding:9px 8px;">Hạng mục thi công</th>
+                <th style="padding:9px 8px;width:64px;">ĐVT</th>
+                <th style="padding:9px 8px;width:170px;">Thực hiện mới nhất</th>
+                <th style="padding:9px 8px;width:95px;text-align:right;">Lũy kế</th>
+                <th style="padding:9px 8px;width:95px;text-align:right;">Tổng HĐ</th>
+                <th style="padding:9px 8px;width:155px;">Tỷ lệ hoàn thành</th>
               </tr>
             </thead>
             <tbody>
-              ${volumes.length === 0 ? '<tr><td colspan="7" class="empty-state">Chưa có hạng mục khối lượng hợp đồng.</td></tr>' : volumes.map(v => {
+              ${volumes.length === 0 ? '<tr><td colspan="6" class="empty-state">Chưa có hạng mục khối lượng hợp đồng.</td></tr>' : volumes.map(v => {
                 const pct = v.contractQty > 0 ? Math.min(100, (v.cumulativeQty / v.contractQty) * 100) : 0;
                 const pctText = pct.toFixed(1) + '%';
                 return `
                   <tr>
-                    <td><strong>${escapeHtml(v.name)}</strong><br><small style="color:#94a3b8">Cập nhật: ${formatDateVN(v.updatedDate)}</small></td>
-                    <td>${escapeHtml(v.unit)}</td>
-                    <td>+${v.recentQty.toLocaleString('vi-VN')} ${escapeHtml(v.unit)}</td>
-                    <td><strong style="color:var(--primary)">${v.cumulativeQty.toLocaleString('vi-VN')}</strong></td>
-                    <td>${v.contractQty.toLocaleString('vi-VN')}</td>
-                    <td>
-                      <div style="display:flex;align-items:center;gap:8px;">
-                        <div class="progress-track" style="flex:1;">
-                          <div class="progress-fill" style="width:${pct}%;background:${pct >= 100 ? '#10b981' : '#2563eb'}"></div>
-                        </div>
-                        <span style="font-size:12px;font-weight:700;min-width:44px;text-align:right;">${pctText}</span>
+                    <td style="padding:9px 8px;">
+                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                        <strong>${escapeHtml(v.name)}</strong>
+                        <span class="no-print" style="display:inline-flex;gap:3px;">
+                          <button type="button" style="border:none;background:none;cursor:pointer;font-size:12px;color:#64748b;padding:1px 3px;" onclick="openVolumeModal('${v.id}')" title="Sửa hạng mục">✏️</button>
+                          <button type="button" style="border:none;background:none;cursor:pointer;font-size:12px;color:#dc2626;padding:1px 3px;" onclick="deleteVolumeItem('${v.id}')" title="Xóa hạng mục">🗑</button>
+                        </span>
                       </div>
+                      <small style="color:#94a3b8;font-size:11.5px;">Cập nhật: ${formatDateVN(v.updatedDate)}</small>
                     </td>
-                    <td class="no-print">
-                      <button class="btn btn-xs btn-outline" onclick="openAddVolumeModal('${v.id}')">+ Cộng khối lượng</button>
+                    <td style="padding:9px 8px;">${escapeHtml(v.unit)}</td>
+                    <td style="padding:9px 8px;">
+                      <div class="no-print" style="display:flex;align-items:center;gap:4px;">
+                        <input class="input" type="number" step="any" min="0" id="volAdd_${v.id}" placeholder="Nhập số..." style="width:82px;padding:4px 7px;font-size:12.5px;" onkeydown="if(event.key==='Enter'){event.preventDefault();addInlineVolume('${v.id}');}" />
+                        <button type="button" class="btn btn-xs btn-primary" style="padding:4px 8px;" onclick="addInlineVolume('${v.id}')">+ Cộng</button>
+                      </div>
+                      <div style="font-size:11.5px;color:#64748b;margin-top:3px;">Gần nhất: <strong>+${Number(v.recentQty || 0).toLocaleString('vi-VN')}</strong> ${escapeHtml(v.unit)}</div>
+                    </td>
+                    <td style="padding:9px 8px;text-align:right;"><strong style="color:var(--primary);font-size:14px;">${Number(v.cumulativeQty || 0).toLocaleString('vi-VN')}</strong></td>
+                    <td style="padding:9px 8px;text-align:right;">${Number(v.contractQty || 0).toLocaleString('vi-VN')}</td>
+                    <td style="padding:9px 8px;">
+                      <div style="display:flex;align-items:center;gap:7px;">
+                        <div class="progress-track" style="flex:1;">
+                          <div class="progress-fill" style="width:${pct}%;background:${pct >= 100 ? '#15803d' : '#144d3f'}"></div>
+                        </div>
+                        <span style="font-size:12px;font-weight:700;min-width:42px;text-align:right;">${pctText}</span>
+                      </div>
                     </td>
                   </tr>
                 `;
@@ -1869,56 +1880,99 @@ function deleteGeneralRec(id) {
   renderCurrentView();
 }
 
-function openVolumeModal() {
-  openModal('Thêm hạng mục khối lượng theo Hợp đồng', `
-    <form onsubmit="submitVolumeForm(event)">
+function addInlineVolume(volId) {
+  const input = document.getElementById(`volAdd_${volId}`);
+  const added = input ? Number(input.value) : 0;
+  if (!added || added <= 0) {
+    showToast('Vui lòng nhập số khối lượng thực hiện mới nhất (> 0) để cộng dồn.');
+    if (input) input.focus();
+    return;
+  }
+  const item = (appData.contractVolumes || []).find(v => v.id === volId);
+  if (!item) return;
+  item.recentQty = added;
+  item.cumulativeQty = Number(((Number(item.cumulativeQty) || 0) + added).toFixed(2));
+  item.updatedDate = todayISO();
+  saveAppData(appData);
+  showToast(`Đã cộng +${added} ${item.unit} vào lũy kế "${item.name}" (Tổng: ${item.cumulativeQty}).`);
+  renderCurrentView();
+}
+
+function deleteVolumeItem(volId) {
+  const item = (appData.contractVolumes || []).find(v => v.id === volId);
+  if (!item) return;
+  if (!confirm(`Xóa hạng mục "${item.name}" khỏi bảng khối lượng hợp đồng?`)) return;
+  appData.contractVolumes = (appData.contractVolumes || []).filter(v => v.id !== volId);
+  saveAppData(appData);
+  showToast(`Đã xóa hạng mục "${item.name}".`);
+  renderCurrentView();
+}
+
+function openVolumeModal(editId) {
+  const existing = editId ? (appData.contractVolumes || []).find(v => v.id === editId) : null;
+  openModal(existing ? `Sửa hạng mục khối lượng — ${existing.name}` : 'Thêm hạng mục khối lượng theo Hợp đồng', `
+    <form onsubmit="submitVolumeForm(event, '${existing ? existing.id : ''}')">
       <div class="form-grid">
         <div class="form-group full">
           <label class="form-label">Tên hạng mục thi công</label>
-          <input class="input" type="text" name="name" placeholder="VD: Cọc khoan nhồi D1200, Tường vây, Bê tông dầm sàn..." required />
+          <input class="input" type="text" name="name" value="${escapeHtml(existing ? existing.name : '')}" placeholder="VD: Cọc khoan nhồi D1200, Tường vây, Bê tông dầm sàn..." required />
         </div>
         <div class="form-group">
           <label class="form-label">Đơn vị tính</label>
-          <input class="input" type="text" name="unit" placeholder="cọc, tấm, m³, tấn, m²..." required />
+          <input class="input" type="text" name="unit" value="${escapeHtml(existing ? existing.unit : '')}" placeholder="cọc, tấm, m³, tấn, m²..." required />
         </div>
         <div class="form-group">
           <label class="form-label">Tổng khối lượng Hợp đồng</label>
-          <input class="input" type="number" step="any" min="0" name="contractQty" required />
+          <input class="input" type="number" step="any" min="0" name="contractQty" value="${existing ? existing.contractQty : ''}" required />
         </div>
         <div class="form-group">
           <label class="form-label">Lũy kế đã thực hiện</label>
-          <input class="input" type="number" step="any" min="0" name="cumulativeQty" value="0" required />
+          <input class="input" type="number" step="any" min="0" name="cumulativeQty" value="${existing ? existing.cumulativeQty : 0}" required />
         </div>
         <div class="form-group">
           <label class="form-label">Thực hiện mới nhất (kỳ này)</label>
-          <input class="input" type="number" step="any" min="0" name="recentQty" value="0" required />
+          <input class="input" type="number" step="any" min="0" name="recentQty" value="${existing ? existing.recentQty : 0}" required />
         </div>
       </div>
       <div class="form-actions">
         <button type="button" class="btn btn-outline" onclick="closeModal()">Hủy</button>
-        <button type="submit" class="btn btn-primary">Lưu hạng mục</button>
+        <button type="submit" class="btn btn-primary">${existing ? 'Lưu thay đổi' : 'Lưu hạng mục'}</button>
       </div>
     </form>
   `);
 }
 
-function submitVolumeForm(e) {
+function submitVolumeForm(e, editId) {
   e.preventDefault();
   const fd = new FormData(e.target);
   if (!appData.contractVolumes) appData.contractVolumes = [];
-  appData.contractVolumes.push({
-    id: `KL-${String(appData.contractVolumes.length + 1).padStart(2, '0')}`,
-    name: fd.get('name'),
-    unit: fd.get('unit'),
-    recentQty: Number(fd.get('recentQty')) || 0,
-    cumulativeQty: Number(fd.get('cumulativeQty')) || 0,
-    contractQty: Number(fd.get('contractQty')) || 0,
-    updatedDate: todayISO()
-  });
-  saveAppData(appData);
-  closeModal();
-  showToast('Đã thêm hạng mục khối lượng hợp đồng.');
-  renderCurrentView();
+  const existing = editId ? appData.contractVolumes.find(v => v.id === editId) : null;
+  if (existing) {
+    existing.name = (fd.get('name') || '').trim();
+    existing.unit = (fd.get('unit') || '').trim();
+    existing.recentQty = Number(fd.get('recentQty')) || 0;
+    existing.cumulativeQty = Number(fd.get('cumulativeQty')) || 0;
+    existing.contractQty = Number(fd.get('contractQty')) || 0;
+    existing.updatedDate = todayISO();
+    saveAppData(appData);
+    closeModal();
+    showToast(`Đã cập nhật hạng mục "${existing.name}".`);
+    renderCurrentView();
+  } else {
+    appData.contractVolumes.push({
+      id: `KL-${Date.now().toString().slice(-5)}`,
+      name: (fd.get('name') || '').trim(),
+      unit: (fd.get('unit') || '').trim(),
+      recentQty: Number(fd.get('recentQty')) || 0,
+      cumulativeQty: Number(fd.get('cumulativeQty')) || 0,
+      contractQty: Number(fd.get('contractQty')) || 0,
+      updatedDate: todayISO()
+    });
+    saveAppData(appData);
+    closeModal();
+    showToast('Đã thêm hạng mục khối lượng hợp đồng.');
+    renderCurrentView();
+  }
 }
 
 function openAddVolumeModal(volId) {
