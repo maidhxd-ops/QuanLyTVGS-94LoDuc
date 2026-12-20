@@ -312,6 +312,24 @@ function renderDashboard() {
   const hour = new Date().getHours();
   const greetingText = hour < 12 ? 'Chào buổi sáng' : hour < 18 ? 'Chào buổi chiều' : 'Chào buổi tối';
   const currentUserName = getCurrentRole().name || 'KS. Nguyễn Văn Mai';
+  const reportVolumes = appData.contractVolumes || [];
+  const findMatchedSchedule = (volName) => {
+    if (!schedules.length) return null;
+    const normV = normalizeVolName(volName);
+    let hit = schedules.find(s => {
+      const normS = normalizeVolName(s.packageName);
+      return normS.includes(normV) || normV.includes(normS);
+    });
+    if (!hit) {
+      if (normV.includes('coc') || normV.includes('cock')) {
+        hit = schedules.find(s => normalizeVolName(s.packageName).includes('coc'));
+      } else if (normV.includes('tuong vay')) {
+        hit = schedules.find(s => normalizeVolName(s.packageName).includes('tuong vay'));
+      }
+    }
+    if (!hit && schedules.length === 1) hit = schedules[0];
+    return hit || null;
+  };
 
   return `
     <div class="nf-greeting">
@@ -321,12 +339,43 @@ function renderDashboard() {
 
     <div class="nf-hero-grid">
       <div class="nf-hero-banner">
-        <div>
+        <div style="position:relative;z-index:1;">
           <div class="nf-hero-eyebrow">Cập nhật dự án • 94 Lò Đúc</div>
           <div class="nf-hero-title">Tiến độ tổng thể đạt ${avgProgress}% (${schedules.length} hạng mục)</div>
           <div class="nf-hero-desc">
             ${delayedCount} chậm tiến độ • ${riskCount} nguy cơ chậm • Quân số TVGS trực: ${presentStaff}/${totalStaff} kỹ sư
           </div>
+
+          ${reportVolumes.length > 0 ? `
+            <div style="margin-top:13px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.16);border-radius:10px;padding:8px 12px;display:flex;flex-direction:column;gap:6px;">
+              ${reportVolumes.map(v => {
+                const cum = Number(v.cumulativeQty || 0);
+                const total = Number(v.contractQty || 0);
+                const pctText = total > 0 ? `${Math.min(100, (cum / total) * 100).toFixed(1)}%` : '';
+                const matched = findMatchedSchedule(v.name);
+                let varBadge = '<span style="font-size:11.5px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,0.14);color:#e2f3ec;white-space:nowrap;">Đúng tiến độ</span>';
+                if (matched) {
+                  const days = Number(matched.varianceDays || 0);
+                  if (days < 0) {
+                    varBadge = `<span style="font-size:11.5px;padding:2px 8px;border-radius:999px;background:rgba(239,68,68,0.28);color:#fecaca;font-weight:700;white-space:nowrap;">Chậm ${Math.abs(days)} ngày</span>`;
+                  } else if (days > 0) {
+                    varBadge = `<span style="font-size:11.5px;padding:2px 8px;border-radius:999px;background:rgba(52,211,153,0.25);color:#a7f3d0;font-weight:700;white-space:nowrap;">Nhanh ${days} ngày</span>`;
+                  }
+                }
+                return `
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;padding:3px 0;border-bottom:1px solid rgba(255,255,255,0.08);">
+                    <strong style="color:#ffffff;">${escapeHtml(v.name)}</strong>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                      <span style="color:#d1e7df;font-weight:600;">
+                        ${cum.toLocaleString('vi-VN')}${total > 0 ? ' / ' + total.toLocaleString('vi-VN') : ''} ${escapeHtml(v.unit || '')}${pctText ? ` (${pctText})` : ''}
+                      </span>
+                      ${varBadge}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : ''}
         </div>
         <div class="nf-hero-actions">
           <button class="nf-hero-btn" onclick="openScheduleModal()">Nạp / Cập nhật tiến độ</button>
@@ -402,50 +451,6 @@ function renderDashboard() {
         <div class="kpi-value">${activeDocs}</div>
         <div class="kpi-meta">Tổng ${appData.documents.length} công văn đi / đến</div>
       </div>
-    </div>
-
-    <!-- KHỐI LƯỢNG THI CÔNG LŨY KẾ (CỌC, TƯỜNG VÂY & HẠNG MỤC KHÁC) -->
-    <div class="card" style="margin-bottom:20px;">
-      <div class="card-header">
-        <div>
-          <h3 class="card-title">Khối lượng thi công lũy kế (Cọc, Tường vây & Hạng mục khác)</h3>
-          <p style="font-size:12px;color:#64748b;margin-top:2px;">Tự động cộng dồn từ Nhật ký giám sát hằng ngày và đồng bộ với Báo cáo tuần</p>
-        </div>
-        <div style="display:flex;gap:8px;align-items:center;">
-          <button class="btn btn-xs btn-outline" onclick="openVolumeModal()">+ Thêm hạng mục</button>
-          <button class="nf-link-btn" onclick="switchView('docs')">Xem trong Báo cáo</button>
-        </div>
-      </div>
-      ${(appData.contractVolumes || []).length === 0
-        ? '<div class="empty-state" style="padding:22px 12px;font-size:13px;">Chưa có dữ liệu khối lượng. Khi kỹ sư nhập số lượng <strong>Cọc khoan nhồi, Tường vây</strong> hoặc hạng mục khác trong <strong>Nhật ký giám sát</strong>, số liệu sẽ tự động cộng dồn và hiển thị tại đây.</div>'
-        : `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;">
-            ${(appData.contractVolumes || []).map(v => {
-              const cum = Number(v.cumulativeQty || 0);
-              const total = Number(v.contractQty || 0);
-              const pct = total > 0 ? Math.min(100, (cum / total) * 100) : 0;
-              return `
-                <div style="background:#f6f8f7;border:1px solid var(--border);border-radius:11px;padding:13px 14px;">
-                  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;">
-                    <strong style="font-size:13.5px;color:#111827;">${escapeHtml(v.name)}</strong>
-                    <span class="badge badge-info">${total > 0 ? pct.toFixed(1) + '%' : escapeHtml(v.unit)}</span>
-                  </div>
-                  <div style="font-size:19px;font-weight:700;color:var(--primary);line-height:1.2;">
-                    ${cum.toLocaleString('vi-VN')}
-                    <span style="font-size:12.5px;font-weight:500;color:#64748b;">${total > 0 ? '/ ' + total.toLocaleString('vi-VN') : ''} ${escapeHtml(v.unit)}</span>
-                  </div>
-                  ${total > 0 ? `
-                    <div class="progress-track" style="height:6px;margin-top:8px;">
-                      <div class="progress-fill" style="width:${pct}%;background:${pct >= 100 ? '#15803d' : '#144d3f'};"></div>
-                    </div>
-                  ` : ''}
-                  <div style="font-size:11.5px;color:#64748b;margin-top:6px;">
-                    Mới nhất: <strong style="color:#144d3f;">+${Number(v.recentQty || 0).toLocaleString('vi-VN')} ${escapeHtml(v.unit)}</strong> • ${formatDateVN(v.updatedDate)}
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>`
-      }
     </div>
 
     <!-- TIẾN ĐỘ DỰ ÁN & NHÀ THẦU -->
