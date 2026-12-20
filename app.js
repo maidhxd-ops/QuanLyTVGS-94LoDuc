@@ -694,7 +694,7 @@ function openDiaryModal(editId) {
 
           <div class="form-group" style="margin-bottom:0;">
             <label class="form-label" style="color:#144d3f;">2. Kiến nghị của Kỹ sư TVGS</label>
-            <textarea class="textarea" style="min-height:105px;" name="recGeneral" placeholder="Gợi ý ghi kiến nghị:&#10;- Kỹ thuật nhà thầu: bản vẽ, biện pháp, nghiệm thu...&#10;- Nhân công: quân số, tay nghề, an toàn lao động...&#10;- Vật tư: chủng loại, CO/CQ, tập kết, bảo quản...&#10;- Máy móc thiết bị: vận hành, kiểm định, tiến độ...">${escapeHtml(getDiaryRecommendationText(existing))}</textarea>
+            <textarea class="textarea" style="min-height:140px;" name="recGeneral" placeholder="Gợi ý ghi kiến nghị:&#10;- Kỹ thuật nhà thầu: bản vẽ, biện pháp, nghiệm thu...&#10;- Nhân công: quân số, tay nghề, an toàn lao động...&#10;- Vật tư: chủng loại, CO/CQ, tập kết, bảo quản...&#10;- Máy móc thiết bị: vận hành, kiểm định, tiến độ...">${escapeHtml(getDiaryRecommendationText(existing))}</textarea>
           </div>
         </div>
 
