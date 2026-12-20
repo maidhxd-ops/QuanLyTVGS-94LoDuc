@@ -2,8 +2,7 @@
 
 let appData = loadAppData();
 const VALID_VIEWS = ['dashboard', 'diary', 'staff', 'docs'];
-let savedView = localStorage.getItem('tvgs_94loduc_view');
-let currentView = VALID_VIEWS.includes(savedView) ? savedView : 'dashboard';
+let currentView = 'dashboard';
 let currentRoleKey = localStorage.getItem('tvgs_94loduc_role') || 'truong_doan';
 
 // Trạng thái bộ lọc từng màn hình
