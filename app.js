@@ -419,7 +419,7 @@ function renderDashboard() {
             ${manpowerData.map(item => `
               <div class="bar-col">
                 <span class="bar-val">${item.count}</span>
-                <div class="bar-fill" style="height:${Math.round((item.count / maxWorkers) * 105)}px"></div>
+                <div class="bar-fill" style="height:${Math.round((item.count / maxWorkers) * 80)}px"></div>
                 <span class="bar-label">${item.day}</span>
               </div>
             `).join('')}
@@ -432,7 +432,7 @@ function renderDashboard() {
           <h3 class="card-title">Nhật ký giám sát mới nhất</h3>
           <button class="nf-link-btn" onclick="switchView('diary')">Xem tất cả</button>
         </div>
-        ${appData.diaries.length === 0 ? '<div class="empty-state">Chưa có bản ghi nhật ký nào.</div>' : appData.diaries.slice(0, 4).map(d => `
+        ${appData.diaries.length === 0 ? '<div class="empty-state">Chưa có bản ghi nhật ký nào.</div>' : appData.diaries.slice(0, 3).map(d => `
           <div class="alert-item">
             <div>
               <div style="font-weight:600;font-size:13.5px;">${escapeHtml(d.workItem || d.summary)}</div>
