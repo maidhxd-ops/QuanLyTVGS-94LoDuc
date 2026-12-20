@@ -1401,18 +1401,31 @@ tr:hover td {
   .report-date-row .input {
     width: 100%;
     min-width: 0;
-    padding: 5px 6px;
-    font-size: 11.5px;
+    padding: 7px 8px;
+    font-size: 13.5px;
   }
   .report-btn-row {
     width: 100%;
     display: flex;
-    gap: 5px;
+    gap: 6px;
   }
   .report-btn-row .btn {
     flex: 1 1 auto;
-    padding: 5px 6px;
-    font-size: 11px;
+    padding: 7px 8px;
+    font-size: 12.5px;
+  }
+  .report-summary-box .card-title {
+    font-size: 15.5px;
+    line-height: 1.35;
+  }
+  .report-summary-box p {
+    font-size: 13.5px !important;
+  }
+  .report-summary-box h5 {
+    font-size: 14.5px !important;
+  }
+  .vol-mobile-card {
+    padding: 12px 12px;
   }
   .report-vol-desktop {
     display: none;
@@ -1420,7 +1433,7 @@ tr:hover td {
   .report-vol-mobile {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
   }
   .report-grid {
     grid-template-columns: repeat(4, 1fr) !important;

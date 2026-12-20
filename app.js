@@ -1707,13 +1707,6 @@ function renderDocsView() {
         </div>
       </div>
 
-      <div class="report-grid">
-        <div class="report-stat"><strong>${volumes.length}</strong><span>Hạng mục theo dõi HĐ</span></div>
-        <div class="report-stat"><strong style="color:#d97706">${totalRecCount}</strong><span>Kiến nghị từ Nhật ký</span></div>
-        <div class="report-stat"><strong>${filteredDocs.length}</strong><span>Công văn (${activeDocs} đang theo dõi)</span></div>
-        <div class="report-stat"><strong style="color:#059669">${presentStaff}/${appData.staff.length}</strong><span>Quân số TVGS trực</span></div>
-      </div>
-
       <!-- PHẦN I: KHỐI LƯỢNG THI CÔNG LŨY KẾ SO VỚI HỢP ĐỒNG -->
       <div class="card" style="margin-top:16px;">
         <div class="card-header">
@@ -1793,27 +1786,27 @@ function renderDocsView() {
             const meta = getVolumeScheduleMeta(v);
             return `
               <div class="vol-mobile-card">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                  <div style="display:flex;align-items:center;gap:4px;min-width:0;">
-                    <strong style="font-size:13px;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><span style="color:var(--primary);margin-right:3px;">${idx + 1}.</span>${escapeHtml(v.name)}</strong>
-                    <button type="button" class="no-print" style="border:none;background:none;cursor:pointer;font-size:11.5px;padding:0 2px;" onclick="openVolumeModal('${v.id}')" title="Sửa">✏️</button>
-                    <button type="button" class="no-print" style="border:none;background:none;cursor:pointer;font-size:11.5px;padding:0 2px;" onclick="deleteVolumeItem('${v.id}')" title="Xóa">🗑</button>
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                  <div style="display:flex;align-items:center;gap:5px;min-width:0;flex-wrap:wrap;">
+                    <strong style="font-size:15px;color:#111827;line-height:1.35;"><span style="color:var(--primary);margin-right:4px;">${idx + 1}.</span>${escapeHtml(v.name)}</strong>
+                    <button type="button" class="no-print" style="border:none;background:none;cursor:pointer;font-size:14px;padding:0 3px;" onclick="openVolumeModal('${v.id}')" title="Sửa">✏️</button>
+                    <button type="button" class="no-print" style="border:none;background:none;cursor:pointer;font-size:14px;padding:0 3px;" onclick="deleteVolumeItem('${v.id}')" title="Xóa">🗑</button>
                   </div>
-                  <div style="font-size:12.5px;font-weight:700;color:var(--primary);white-space:nowrap;">
+                  <div style="font-size:14.5px;font-weight:700;color:var(--primary);white-space:nowrap;">
                     ${Number(v.cumulativeQty || 0).toLocaleString('vi-VN')}/${Number(v.contractQty || 0).toLocaleString('vi-VN')} ${escapeHtml(v.unit)} <span style="color:#475569;">(${pctText})</span>
                   </div>
                 </div>
-                <div class="progress-track" style="height:5px;margin:5px 0;">
+                <div class="progress-track" style="height:7px;margin:8px 0;">
                   <div class="progress-fill" style="width:${pct}%;background:${pct >= 100 ? '#15803d' : '#144d3f'};"></div>
                 </div>
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;color:#475569;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:13px;color:#334155;">
                     <span>HT: <strong>${meta.completionDate ? formatDateVN(meta.completionDate) : '—'}</strong></span>
                     ${renderVolumeVarianceBadge(meta.varianceDays, false)}
                   </div>
-                  <div class="no-print" style="display:flex;align-items:center;gap:5px;">
-                    <span style="font-size:11px;color:#64748b;">+${Number(v.recentQty || 0).toLocaleString('vi-VN')}</span>
-                    <input class="input" type="number" step="any" min="0" id="volAddMob_${v.id}" placeholder="+ SL" style="width:68px;padding:3px 6px;font-size:12px;" onchange="addInlineVolume('${v.id}', 'volAddMob_${v.id}')" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" />
+                  <div class="no-print" style="display:flex;align-items:center;gap:6px;">
+                    <span style="font-size:13px;color:#64748b;">+${Number(v.recentQty || 0).toLocaleString('vi-VN')}</span>
+                    <input class="input" type="number" step="any" min="0" id="volAddMob_${v.id}" placeholder="+ SL" style="width:78px;padding:5px 8px;font-size:14px;" onchange="addInlineVolume('${v.id}', 'volAddMob_${v.id}')" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" />
                   </div>
                 </div>
               </div>
