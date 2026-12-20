@@ -648,7 +648,7 @@ function openDiaryModal(editId) {
   openModal(existing ? `Sửa nhật ký — ${existing.id}` : 'Nhập nhật ký giám sát', `
     <form class="diary-compact-form" onsubmit="submitDiaryForm(event, '${existing ? existing.id : ''}')">
       <div style="margin-bottom:8px;">
-        <button type="button" id="diaryMetaToggleBtn" class="btn btn-outline btn-xs" style="width:100%;justify-content:space-between;background:#f8fafc;font-size:12px;color:#334155;padding:6px 10px;" onclick="toggleDiaryMetaBox()">
+        <button type="button" id="diaryMetaToggleBtn" class="btn btn-outline btn-xs" style="width:100%;justify-content:space-between;background:#f8fafc;font-size:12px;color:#334155;padding:6px 10px;white-space:normal;text-align:left;line-height:1.35;" onclick="toggleDiaryMetaBox()">
           ⚙ Thông tin chung (${escapeHtml(dDisc)} • ${escapeHtml(dContractor)} • ${escapeHtml(dWorkItem)}) ▾
         </button>
         <div id="diaryMetaCollapse" class="form-grid" style="display:none;margin-top:8px;padding:10px;background:#f8fafc;border:1px solid var(--border);border-radius:8px;">
@@ -806,10 +806,10 @@ function buildDiaryVolumeRowsHtml(existingDiary) {
   }
 
   return rows.map(r => `
-    <div class="diary-vol-row" data-vol-id="${escapeHtml(r.volumeId)}" style="display:grid;grid-template-columns:1fr 78px 92px;gap:6px;align-items:center;">
-      <input class="input diary-vol-name" type="text" value="${escapeHtml(r.name)}" placeholder="Tên hạng mục..." style="padding:6px 9px;font-size:12.5px;${r.isPreset ? 'background:#ffffff;font-weight:600;' : ''}" ${r.isPreset ? 'readonly' : ''} />
-      <input class="input diary-vol-unit" type="text" value="${escapeHtml(r.unit)}" placeholder="ĐVT" style="padding:6px 8px;font-size:12.5px;text-align:center;" ${r.isPreset ? 'readonly' : ''} />
-      <input class="input diary-vol-qty" type="number" step="any" min="0" value="${r.qty !== '' && r.qty !== undefined ? r.qty : ''}" placeholder="SL..." style="padding:6px 8px;font-size:12.5px;font-weight:700;color:#144d3f;" />
+    <div class="diary-vol-row" data-vol-id="${escapeHtml(r.volumeId)}">
+      <input class="input diary-vol-name" type="text" value="${escapeHtml(r.name)}" placeholder="Tên hạng mục..." style="${r.isPreset ? 'background:#ffffff;font-weight:600;' : ''}" ${r.isPreset ? 'readonly' : ''} />
+      <input class="input diary-vol-unit" type="text" value="${escapeHtml(r.unit)}" placeholder="ĐVT" style="text-align:center;" ${r.isPreset ? 'readonly' : ''} />
+      <input class="input diary-vol-qty" type="number" step="any" min="0" value="${r.qty !== '' && r.qty !== undefined ? r.qty : ''}" placeholder="SL" style="font-weight:700;color:#144d3f;text-align:center;" />
     </div>
   `).join('');
 }
@@ -820,11 +820,10 @@ function addCustomDiaryVolumeRow() {
   const div = document.createElement('div');
   div.className = 'diary-vol-row';
   div.dataset.volId = '';
-  div.style.cssText = 'display:grid;grid-template-columns:1fr 78px 92px;gap:6px;align-items:center;';
   div.innerHTML = `
-    <input class="input diary-vol-name" type="text" placeholder="Tên hạng mục khác (VD: Bê tông dầm)..." style="padding:6px 9px;font-size:12.5px;" />
-    <input class="input diary-vol-unit" type="text" placeholder="m³, tấn..." style="padding:6px 8px;font-size:12.5px;text-align:center;" />
-    <input class="input diary-vol-qty" type="number" step="any" min="0" placeholder="SL..." style="padding:6px 8px;font-size:12.5px;font-weight:700;color:#144d3f;" />
+    <input class="input diary-vol-name" type="text" placeholder="Tên hạng mục khác..." />
+    <input class="input diary-vol-unit" type="text" placeholder="ĐVT" style="text-align:center;" />
+    <input class="input diary-vol-qty" type="number" step="any" min="0" placeholder="SL" style="font-weight:700;color:#144d3f;text-align:center;" />
   `;
   container.appendChild(div);
   const nameInput = div.querySelector('.diary-vol-name');
