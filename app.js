@@ -627,7 +627,16 @@ function renderDiaryView() {
               <span><strong>👷 Kỹ sư trực:</strong> ${escapeHtml(d.author)}</span>
             </div>
 
-            ${d.summary ? `<div class="item-body"><strong>Diễn biến & Khối lượng thi công:</strong> ${escapeHtml(d.summary)}</div>` : ''}
+            ${d.summary ? `<div class="item-body"><strong>Nội dung giám sát thi công:</strong> ${escapeHtml(d.summary)}</div>` : ''}
+
+            ${(d.workers || d.workersRequired) ? `
+              <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;">
+                <span style="font-size:12px;font-weight:700;color:#144d3f;">👷 Theo dõi nhân công nhà thầu:</span>
+                <span class="badge ${(d.workersRequired && d.workers < d.workersRequired) ? 'badge-danger' : 'badge-info'}">
+                  Thực tế: ${d.workers || 0}${d.workersRequired ? ` / Yêu cầu: ${d.workersRequired}` : ''} công nhân
+                </span>
+              </div>
+            ` : ''}
 
             ${Array.isArray(d.completedVolumes) && d.completedVolumes.length > 0 ? `
               <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px;">
@@ -811,8 +820,8 @@ function openDiaryModal(editId) {
 
       <div class="form-grid">
         <div class="form-group full">
-          <label class="form-label">1. Diễn biến & Khối lượng thi công</label>
-          <textarea class="textarea" style="min-height:95px;" name="summary" placeholder="Ghi nhận diễn biến thi công, vị trí và khối lượng thực hiện trong ca trực...">${escapeHtml(existing ? existing.summary : '')}</textarea>
+          <label class="form-label">1. Nội dung giám sát thi công</label>
+          <textarea class="textarea" style="min-height:95px;" name="summary" placeholder="Ghi nhận nội dung giám sát thi công, vị trí và khối lượng thực hiện trong ngày...">${escapeHtml(existing ? existing.summary : '')}</textarea>
         </div>
 
         <div class="form-group full">
@@ -827,19 +836,27 @@ function openDiaryModal(editId) {
           </div>
         </div>
 
+        <div class="form-group full">
+          <div style="background:#f6f8f7;border:1px solid var(--border);border-radius:10px;padding:12px;">
+            <label class="form-label" style="margin:0 0 8px 0;color:#144d3f;display:block;">👷 Theo dõi nhân công nhà thầu</label>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div>
+                <label class="form-label" style="font-size:12px;color:#475569;">Số công nhân thực tế</label>
+                <input class="input" style="width:100%;" type="number" min="0" name="workersActual" value="${existing && existing.workers ? existing.workers : ''}" placeholder="VD: 35" />
+              </div>
+              <div>
+                <label class="form-label" style="font-size:12px;color:#475569;">Số công nhân yêu cầu</label>
+                <input class="input" style="width:100%;" type="number" min="0" name="workersRequired" value="${existing && existing.workersRequired ? existing.workersRequired : ''}" placeholder="VD: 50" />
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div class="form-section-title">2. Kiến nghị của Kỹ sư TVGS</div>
 
         <div class="form-group full">
           <label class="form-label">Kiến nghị về kỹ thuật nhà thầu</label>
           <textarea class="textarea" style="min-height:56px;" name="recTechnical" placeholder="Tuân thủ bản vẽ, biện pháp thi công, nghiệm thu, chất lượng...">${escapeHtml(rec.technical || '')}</textarea>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Số công nhân thực tế</label>
-          <input class="input" type="number" min="0" name="workersActual" value="${existing && existing.workers ? existing.workers : ''}" placeholder="VD: 35" />
-        </div>
-        <div class="form-group">
-          <label class="form-label">Số công nhân yêu cầu</label>
-          <input class="input" type="number" min="0" name="workersRequired" value="${existing && existing.workersRequired ? existing.workersRequired : ''}" placeholder="VD: 50" />
         </div>
         <div class="form-group full">
           <label class="form-label">Kiến nghị về công nhân</label>
