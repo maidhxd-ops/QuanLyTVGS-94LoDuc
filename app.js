@@ -378,8 +378,7 @@ function renderDashboard() {
           ` : ''}
         </div>
         <div class="nf-hero-actions">
-          <button class="nf-hero-btn" onclick="openScheduleModal()">Nạp / Cập nhật tiến độ</button>
-          <button class="nf-hero-btn-ghost" onclick="switchView('docs')">Xem báo cáo tuần</button>
+          <button class="nf-hero-btn" onclick="switchView('docs')">Xem báo cáo tuần</button>
         </div>
       </div>
 
