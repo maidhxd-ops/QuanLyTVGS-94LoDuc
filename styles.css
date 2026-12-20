@@ -630,7 +630,7 @@ body {
 
 .nf-hero-grid {
   display: grid;
-  grid-template-columns: 1.65fr 1fr;
+  grid-template-columns: 1fr;
   gap: 18px;
   margin-bottom: 20px;
 }
@@ -692,6 +692,8 @@ body {
 
 .nf-hero-actions {
   display: flex;
+  justify-content: space-between;
+  align-items: center;
   gap: 10px;
   flex-wrap: wrap;
   margin-top: 18px;

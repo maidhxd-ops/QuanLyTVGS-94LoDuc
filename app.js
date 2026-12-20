@@ -378,33 +378,8 @@ function renderDashboard() {
           ` : ''}
         </div>
         <div class="nf-hero-actions">
-          <button class="nf-hero-btn" onclick="switchView('docs')">Xem báo cáo tuần</button>
-        </div>
-      </div>
-
-      <div class="nf-quick-card">
-        <div class="nf-quick-title">Lối tắt nhanh</div>
-        <div class="nf-quick-list">
-          <button class="nf-quick-item" onclick="openDiaryModal()">
-            <span class="nf-quick-icon">📝</span>
-            <span>Ghi nhật ký giám sát</span>
-            <span class="nf-quick-arrow">›</span>
-          </button>
-          <button class="nf-quick-item" onclick="openScheduleModal()">
-            <span class="nf-quick-icon">📤</span>
-            <span>Upload file tiến độ (PDF / Excel)</span>
-            <span class="nf-quick-arrow">›</span>
-          </button>
-          <button class="nf-quick-item" onclick="switchView('docs')">
-            <span class="nf-quick-icon">📊</span>
-            <span>Báo cáo tuần (Thứ 3 → Thứ 3)</span>
-            <span class="nf-quick-arrow">›</span>
-          </button>
-          <button class="nf-quick-item" onclick="switchView('staff')">
-            <span class="nf-quick-icon">👥</span>
-            <span>Nhân sự & Phân công đoàn</span>
-            <span class="nf-quick-arrow">›</span>
-          </button>
+          <button class="nf-hero-btn-ghost" onclick="switchView('docs')">Xem báo cáo tuần</button>
+          <button class="nf-hero-btn" onclick="switchView('diary')">📝 Nhật ký giám sát</button>
         </div>
       </div>
     </div>
