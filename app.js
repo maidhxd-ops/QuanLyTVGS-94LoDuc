@@ -1828,7 +1828,7 @@ function renderDocsView() {
               <tr>
                 <th style="padding:9px 8px;">Hạng mục thi công</th>
                 <th style="padding:9px 8px;width:64px;">ĐVT</th>
-                <th style="padding:9px 8px;width:165px;">Thực hiện mới nhất</th>
+                <th style="padding:9px 8px;width:125px;">Thực hiện mới nhất</th>
                 <th style="padding:9px 8px;width:95px;text-align:right;">Lũy kế</th>
                 <th style="padding:9px 8px;width:95px;text-align:right;">Tổng HĐ</th>
                 <th style="padding:9px 8px;width:155px;">Tỷ lệ hoàn thành</th>
@@ -1852,9 +1852,8 @@ function renderDocsView() {
                     </td>
                     <td style="padding:9px 8px;">${escapeHtml(v.unit)}</td>
                     <td style="padding:9px 8px;">
-                      <div class="no-print" style="display:flex;align-items:center;gap:4px;">
-                        <input class="input" type="number" step="any" min="0" id="volAdd_${v.id}" placeholder="SL..." style="width:74px;padding:4px 7px;font-size:12.5px;" onkeydown="if(event.key==='Enter'){event.preventDefault();addInlineVolume('${v.id}');}" />
-                        <button type="button" class="btn btn-xs btn-primary" style="padding:4px 8px;" onclick="addInlineVolume('${v.id}')">+ Cộng</button>
+                      <div class="no-print">
+                        <input class="input" type="number" step="any" min="0" id="volAdd_${v.id}" placeholder="+ Nhập SL..." style="width:96px;padding:4px 8px;font-size:12.5px;" onchange="addInlineVolume('${v.id}', 'volAdd_${v.id}')" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" />
                       </div>
                       <div style="font-size:11.5px;color:#64748b;margin-top:3px;">Gần nhất: <strong>+${Number(v.recentQty || 0).toLocaleString('vi-VN')}</strong> ${escapeHtml(v.unit)}</div>
                     </td>
@@ -1897,9 +1896,8 @@ function renderDocsView() {
                 </div>
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
                   <span style="font-size:11px;color:#64748b;">Mới nhất: <strong>+${Number(v.recentQty || 0).toLocaleString('vi-VN')} ${escapeHtml(v.unit)}</strong> • ${formatDateVN(v.updatedDate)}</span>
-                  <div class="no-print" style="display:flex;align-items:center;gap:4px;">
-                    <input class="input" type="number" step="any" min="0" id="volAddMob_${v.id}" placeholder="SL..." style="width:64px;padding:3px 6px;font-size:12px;" onkeydown="if(event.key==='Enter'){event.preventDefault();addInlineVolume('${v.id}', 'volAddMob_${v.id}');}" />
-                    <button type="button" class="btn btn-xs btn-primary" style="padding:3px 7px;font-size:11px;" onclick="addInlineVolume('${v.id}', 'volAddMob_${v.id}')">+ Cộng</button>
+                  <div class="no-print">
+                    <input class="input" type="number" step="any" min="0" id="volAddMob_${v.id}" placeholder="+ Nhập SL..." style="width:88px;padding:3px 7px;font-size:12px;" onchange="addInlineVolume('${v.id}', 'volAddMob_${v.id}')" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" />
                   </div>
                 </div>
               </div>
@@ -2096,18 +2094,15 @@ function deleteGeneralRec(id) {
 function addInlineVolume(volId, inputId) {
   const input = document.getElementById(inputId || `volAdd_${volId}`);
   const added = input ? Number(input.value) : 0;
-  if (!added || added <= 0) {
-    showToast('Vui lòng nhập số khối lượng thực hiện mới nhất (> 0) để cộng dồn.');
-    if (input) input.focus();
-    return;
-  }
+  if (!added || added <= 0) return;
+  if (input) input.value = '';
   const item = (appData.contractVolumes || []).find(v => v.id === volId);
   if (!item) return;
   item.recentQty = added;
   item.cumulativeQty = Number(((Number(item.cumulativeQty) || 0) + added).toFixed(2));
   item.updatedDate = todayISO();
   saveAppData(appData);
-  showToast(`Đã cộng +${added} ${item.unit} vào lũy kế "${item.name}" (Tổng: ${item.cumulativeQty}).`);
+  showToast(`Đã tự động cộng +${added} ${item.unit} vào lũy kế "${item.name}" (Tổng: ${item.cumulativeQty}).`);
   renderCurrentView();
 }
 
