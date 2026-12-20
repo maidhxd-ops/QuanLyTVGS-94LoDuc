@@ -404,6 +404,50 @@ function renderDashboard() {
       </div>
     </div>
 
+    <!-- KHỐI LƯỢNG THI CÔNG LŨY KẾ (CỌC, TƯỜNG VÂY & HẠNG MỤC KHÁC) -->
+    <div class="card" style="margin-bottom:20px;">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">Khối lượng thi công lũy kế (Cọc, Tường vây & Hạng mục khác)</h3>
+          <p style="font-size:12px;color:#64748b;margin-top:2px;">Tự động cộng dồn từ Nhật ký giám sát hằng ngày và đồng bộ với Báo cáo tuần</p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button class="btn btn-xs btn-outline" onclick="openVolumeModal()">+ Thêm hạng mục</button>
+          <button class="nf-link-btn" onclick="switchView('docs')">Xem trong Báo cáo</button>
+        </div>
+      </div>
+      ${(appData.contractVolumes || []).length === 0
+        ? '<div class="empty-state" style="padding:22px 12px;font-size:13px;">Chưa có dữ liệu khối lượng. Khi kỹ sư nhập số lượng <strong>Cọc khoan nhồi, Tường vây</strong> hoặc hạng mục khác trong <strong>Nhật ký giám sát</strong>, số liệu sẽ tự động cộng dồn và hiển thị tại đây.</div>'
+        : `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;">
+            ${(appData.contractVolumes || []).map(v => {
+              const cum = Number(v.cumulativeQty || 0);
+              const total = Number(v.contractQty || 0);
+              const pct = total > 0 ? Math.min(100, (cum / total) * 100) : 0;
+              return `
+                <div style="background:#f6f8f7;border:1px solid var(--border);border-radius:11px;padding:13px 14px;">
+                  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;">
+                    <strong style="font-size:13.5px;color:#111827;">${escapeHtml(v.name)}</strong>
+                    <span class="badge badge-info">${total > 0 ? pct.toFixed(1) + '%' : escapeHtml(v.unit)}</span>
+                  </div>
+                  <div style="font-size:19px;font-weight:700;color:var(--primary);line-height:1.2;">
+                    ${cum.toLocaleString('vi-VN')}
+                    <span style="font-size:12.5px;font-weight:500;color:#64748b;">${total > 0 ? '/ ' + total.toLocaleString('vi-VN') : ''} ${escapeHtml(v.unit)}</span>
+                  </div>
+                  ${total > 0 ? `
+                    <div class="progress-track" style="height:6px;margin-top:8px;">
+                      <div class="progress-fill" style="width:${pct}%;background:${pct >= 100 ? '#15803d' : '#144d3f'};"></div>
+                    </div>
+                  ` : ''}
+                  <div style="font-size:11.5px;color:#64748b;margin-top:6px;">
+                    Mới nhất: <strong style="color:#144d3f;">+${Number(v.recentQty || 0).toLocaleString('vi-VN')} ${escapeHtml(v.unit)}</strong> • ${formatDateVN(v.updatedDate)}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>`
+      }
+    </div>
+
     <!-- TIẾN ĐỘ DỰ ÁN & NHÀ THẦU -->
     <div class="card" style="margin-bottom:20px;">
       <div class="card-header">
@@ -579,6 +623,15 @@ function renderDiaryView() {
             </div>
 
             ${d.summary ? `<div class="item-body"><strong>Diễn biến & Khối lượng thi công:</strong> ${escapeHtml(d.summary)}</div>` : ''}
+
+            ${Array.isArray(d.completedVolumes) && d.completedVolumes.length > 0 ? `
+              <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px;">
+                <span style="font-size:12px;font-weight:700;color:#144d3f;">📊 Khối lượng thực hiện:</span>
+                ${d.completedVolumes.map(cv => `
+                  <span class="badge badge-success">+${Number(cv.qty || 0).toLocaleString('vi-VN')} ${escapeHtml(cv.unit || '')} ${escapeHtml(cv.name)}</span>
+                `).join('')}
+              </div>
+            ` : ''}
 
             ${hasRec ? `
               <div class="rec-box">
@@ -757,6 +810,18 @@ function openDiaryModal(editId) {
           <textarea class="textarea" style="min-height:95px;" name="summary" placeholder="Ghi nhận diễn biến thi công, vị trí và khối lượng thực hiện trong ca trực...">${escapeHtml(existing ? existing.summary : '')}</textarea>
         </div>
 
+        <div class="form-group full">
+          <div style="background:#f6f8f7;border:1px solid var(--border);border-radius:10px;padding:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+              <label class="form-label" style="margin:0;color:#144d3f;">📊 Số lượng hoàn thành trong ngày (tự động cộng dồn vào Báo cáo & Tổng quan)</label>
+              <button type="button" class="btn btn-xs btn-outline" onclick="addCustomDiaryVolumeRow()">+ Thêm hạng mục khác</button>
+            </div>
+            <div id="diaryVolumesContainer" style="display:flex;flex-direction:column;gap:7px;">
+              ${buildDiaryVolumeRowsHtml(existing)}
+            </div>
+          </div>
+        </div>
+
         <div class="form-section-title">2. Kiến nghị của Kỹ sư TVGS</div>
 
         <div class="form-group full">
@@ -803,11 +868,161 @@ function openDiaryModal(editId) {
   `);
 }
 
+function normalizeVolName(name) {
+  return String(name || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'd')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function buildDiaryVolumeRowsHtml(existingDiary) {
+  const existingMap = new Map();
+  if (existingDiary && Array.isArray(existingDiary.completedVolumes)) {
+    existingDiary.completedVolumes.forEach(cv => {
+      if (!cv || !cv.name) return;
+      existingMap.set(cv.volumeId || normalizeVolName(cv.name), cv);
+    });
+  }
+
+  const rows = [];
+  const usedNames = new Set();
+
+  (appData.contractVolumes || []).forEach(v => {
+    const key = normalizeVolName(v.name);
+    usedNames.add(key);
+    const prev = existingMap.get(v.id) || existingMap.get(key);
+    rows.push({
+      volumeId: v.id,
+      name: v.name,
+      unit: v.unit || 'đv',
+      qty: prev ? prev.qty : '',
+      isPreset: true
+    });
+  });
+
+  // Đảm bảo luôn có sẵn ô nhập nhanh cho Cọc khoan nhồi và Tường vây
+  const hasCoc = Array.from(usedNames).some(n => n.includes('coc') || n.includes('cock'));
+  if (!hasCoc) {
+    const prev = existingMap.get(normalizeVolName('Cọc khoan nhồi'));
+    rows.push({ volumeId: '', name: 'Cọc khoan nhồi', unit: 'cọc', qty: prev ? prev.qty : '', isPreset: true });
+    usedNames.add(normalizeVolName('Cọc khoan nhồi'));
+  }
+  const hasTuongVay = Array.from(usedNames).some(n => n.includes('tuong vay'));
+  if (!hasTuongVay) {
+    const prev = existingMap.get(normalizeVolName('Tường vây'));
+    rows.push({ volumeId: '', name: 'Tường vây', unit: 'tấm', qty: prev ? prev.qty : '', isPreset: true });
+    usedNames.add(normalizeVolName('Tường vây'));
+  }
+
+  // Thêm các hạng mục tùy chỉnh đã lưu trong nhật ký (nếu có)
+  if (existingDiary && Array.isArray(existingDiary.completedVolumes)) {
+    existingDiary.completedVolumes.forEach(cv => {
+      const key = normalizeVolName(cv.name);
+      if (!usedNames.has(key)) {
+        rows.push({ volumeId: cv.volumeId || '', name: cv.name, unit: cv.unit || '', qty: cv.qty || '', isPreset: false });
+        usedNames.add(key);
+      }
+    });
+  }
+
+  return rows.map(r => `
+    <div class="diary-vol-row" data-vol-id="${escapeHtml(r.volumeId)}" style="display:grid;grid-template-columns:1fr 78px 92px;gap:6px;align-items:center;">
+      <input class="input diary-vol-name" type="text" value="${escapeHtml(r.name)}" placeholder="Tên hạng mục..." style="padding:6px 9px;font-size:12.5px;${r.isPreset ? 'background:#ffffff;font-weight:600;' : ''}" ${r.isPreset ? 'readonly' : ''} />
+      <input class="input diary-vol-unit" type="text" value="${escapeHtml(r.unit)}" placeholder="ĐVT" style="padding:6px 8px;font-size:12.5px;text-align:center;" ${r.isPreset ? 'readonly' : ''} />
+      <input class="input diary-vol-qty" type="number" step="any" min="0" value="${r.qty !== '' && r.qty !== undefined ? r.qty : ''}" placeholder="SL..." style="padding:6px 8px;font-size:12.5px;font-weight:700;color:#144d3f;" />
+    </div>
+  `).join('');
+}
+
+function addCustomDiaryVolumeRow() {
+  const container = document.getElementById('diaryVolumesContainer');
+  if (!container) return;
+  const div = document.createElement('div');
+  div.className = 'diary-vol-row';
+  div.dataset.volId = '';
+  div.style.cssText = 'display:grid;grid-template-columns:1fr 78px 92px;gap:6px;align-items:center;';
+  div.innerHTML = `
+    <input class="input diary-vol-name" type="text" placeholder="Tên hạng mục khác (VD: Bê tông dầm)..." style="padding:6px 9px;font-size:12.5px;" />
+    <input class="input diary-vol-unit" type="text" placeholder="m³, tấn..." style="padding:6px 8px;font-size:12.5px;text-align:center;" />
+    <input class="input diary-vol-qty" type="number" step="any" min="0" placeholder="SL..." style="padding:6px 8px;font-size:12.5px;font-weight:700;color:#144d3f;" />
+  `;
+  container.appendChild(div);
+  const nameInput = div.querySelector('.diary-vol-name');
+  if (nameInput) nameInput.focus();
+}
+
+function readDiaryVolumesFromForm() {
+  const rows = document.querySelectorAll('#diaryVolumesContainer .diary-vol-row');
+  const result = [];
+  rows.forEach(row => {
+    const name = (row.querySelector('.diary-vol-name')?.value || '').trim();
+    const unit = (row.querySelector('.diary-vol-unit')?.value || '').trim() || 'đv';
+    const qty = Number(row.querySelector('.diary-vol-qty')?.value || 0);
+    const volumeId = row.dataset.volId || '';
+    if (name && qty > 0) {
+      result.push({ volumeId, name, unit, qty });
+    }
+  });
+  return result;
+}
+
+function applyDiaryVolumesDelta(oldList, newList, dateVal) {
+  if (!appData.contractVolumes) appData.contractVolumes = [];
+
+  const findTarget = (entry) => {
+    let target = entry.volumeId ? appData.contractVolumes.find(v => v.id === entry.volumeId) : null;
+    if (!target && entry.name) {
+      const norm = normalizeVolName(entry.name);
+      target = appData.contractVolumes.find(v => normalizeVolName(v.name) === norm);
+    }
+    return target;
+  };
+
+  // 1. Trừ đi phần khối lượng cũ (khi sửa hoặc xóa nhật ký) để không bị cộng đúp
+  (oldList || []).forEach(entry => {
+    const qty = Number(entry.qty || 0);
+    if (qty <= 0) return;
+    const target = findTarget(entry);
+    if (target) {
+      target.cumulativeQty = Math.max(0, Number(((Number(target.cumulativeQty) || 0) - qty).toFixed(2)));
+    }
+  });
+
+  // 2. Cộng dồn khối lượng mới vào contractVolumes (tự tạo hạng mục nếu chưa có)
+  (newList || []).forEach(entry => {
+    const qty = Number(entry.qty || 0);
+    if (qty <= 0) return;
+    let target = findTarget(entry);
+    if (!target) {
+      target = {
+        id: `KL-${Date.now().toString().slice(-5)}-${Math.floor(Math.random() * 90 + 10)}`,
+        name: entry.name,
+        unit: entry.unit || 'đv',
+        recentQty: 0,
+        cumulativeQty: 0,
+        contractQty: 0,
+        updatedDate: dateVal || todayISO()
+      };
+      appData.contractVolumes.push(target);
+    }
+    entry.volumeId = target.id;
+    target.cumulativeQty = Number(((Number(target.cumulativeQty) || 0) + qty).toFixed(2));
+    target.recentQty = qty;
+    target.updatedDate = dateVal || todayISO();
+  });
+}
+
 function submitDiaryForm(e, editId) {
   e.preventDefault();
   const fd = new FormData(e.target);
   const fileInput = document.getElementById('diaryImageInput');
   const existing = editId ? (appData.diaries || []).find(d => d.id === editId) : null;
+  const oldCompletedVolumes = existing && Array.isArray(existing.completedVolumes) ? existing.completedVolumes : [];
+  const newCompletedVolumes = readDiaryVolumesFromForm();
   const keptAttachments = Array.isArray(window._editingDiaryAttachments)
     ? window._editingDiaryAttachments.slice()
     : (existing ? getDiaryAttachments(existing) : []);
@@ -815,6 +1030,7 @@ function submitDiaryForm(e, editId) {
   const saveRecord = (newAttachments) => {
     const finalAttachments = keptAttachments.concat(newAttachments || []);
     const dateVal = fd.get('date') || todayISO();
+    applyDiaryVolumesDelta(oldCompletedVolumes, newCompletedVolumes, dateVal);
     const updatedFields = {
       date: dateVal,
       shift: fd.get('shift') || 'Cả ngày',
@@ -827,6 +1043,7 @@ function submitDiaryForm(e, editId) {
       workersRequired: Number(fd.get('workersRequired')) || 0,
       equipment: fd.get('equipment') || (existing ? existing.equipment : ''),
       summary: fd.get('summary') || '',
+      completedVolumes: newCompletedVolumes,
       recommendations: {
         technical: fd.get('recTechnical'),
         workers: fd.get('recWorkers'),
@@ -843,7 +1060,7 @@ function submitDiaryForm(e, editId) {
       Object.assign(existing, updatedFields);
       saveAppData(appData);
       closeModal();
-      showToast(`Đã cập nhật nhật ký ${existing.id} (giữ nguyên ${keptAttachments.length} file cũ${newAttachments.length ? `, thêm ${newAttachments.length} file mới` : ''})!`);
+      showToast(`Đã cập nhật nhật ký ${existing.id}${newCompletedVolumes.length ? ' & cộng dồn khối lượng vào Báo cáo/Tổng quan' : ''}!`);
       renderCurrentView();
     } else {
       const newItem = {
@@ -854,7 +1071,7 @@ function submitDiaryForm(e, editId) {
       appData.diaries.unshift(newItem);
       saveAppData(appData);
       closeModal();
-      showToast('Đã lưu nhật ký giám sát!');
+      showToast(`Đã lưu nhật ký giám sát${newCompletedVolumes.length ? ' & cộng dồn khối lượng vào Báo cáo/Tổng quan' : ''}!`);
       renderCurrentView();
     }
   };
@@ -1015,9 +1232,13 @@ function compressImageFile(file, maxWidth, quality, callback) {
 
 function deleteDiary(id) {
   if (!confirm('Xóa bản ghi nhật ký này?')) return;
+  const target = (appData.diaries || []).find(d => d.id === id);
+  if (target && Array.isArray(target.completedVolumes) && target.completedVolumes.length > 0) {
+    applyDiaryVolumesDelta(target.completedVolumes, [], todayISO());
+  }
   appData.diaries = appData.diaries.filter(d => d.id !== id);
   saveAppData(appData);
-  showToast('Đã xóa nhật ký.');
+  showToast('Đã xóa nhật ký và cập nhật lại lũy kế khối lượng.');
   renderCurrentView();
 }
 
