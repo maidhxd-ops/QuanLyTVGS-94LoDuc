@@ -418,49 +418,6 @@ function renderDashboard() {
       </div>
     </div>
 
-    <div class="kpi-grid">
-      <div class="card kpi-card">
-        <div class="kpi-top">
-          <span class="kpi-label">Tiến độ tổng thể dự án</span>
-          <span class="kpi-icon" style="background:#edf5f2;color:#144d3f;">📈</span>
-        </div>
-        <div class="kpi-value">${avgProgress}%</div>
-        <div class="progress-track" style="margin-top:4px;">
-          <div class="progress-fill" style="width:${avgProgress}%"></div>
-        </div>
-        <div class="kpi-meta" style="color:${delayedCount > 0 ? '#dc2626' : '#64748b'};font-weight:${delayedCount > 0 ? '600' : '400'}">
-          ${delayedCount} chậm • ${riskCount} nguy cơ chậm
-        </div>
-      </div>
-
-      <div class="card kpi-card">
-        <div class="kpi-top">
-          <span class="kpi-label">Quân số TVGS hôm nay</span>
-          <span class="kpi-icon" style="background:#edf5f2;color:#144d3f;">👷</span>
-        </div>
-        <div class="kpi-value">${presentStaff} / ${totalStaff}</div>
-        <div class="kpi-meta">${appData.staff.filter(s => s.attendance === 'Đi hiện trường').length} kỹ sư đang ngoài hiện trường</div>
-      </div>
-
-      <div class="card kpi-card">
-        <div class="kpi-top">
-          <span class="kpi-label">Nhật ký giám sát</span>
-          <span class="kpi-icon" style="background:#edf5f2;color:#144d3f;">📝</span>
-        </div>
-        <div class="kpi-value">${appData.diaries.length}</div>
-        <div class="kpi-meta">${todayDiaries} bản ghi mới trong hôm nay</div>
-      </div>
-
-      <div class="card kpi-card">
-        <div class="kpi-top">
-          <span class="kpi-label">Công văn đang theo dõi</span>
-          <span class="kpi-icon" style="background:#edf5f2;color:#144d3f;">📄</span>
-        </div>
-        <div class="kpi-value">${activeDocs}</div>
-        <div class="kpi-meta">Tổng ${appData.documents.length} công văn đi / đến</div>
-      </div>
-    </div>
-
     <!-- TIẾN ĐỘ DỰ ÁN & NHÀ THẦU -->
     <div class="card" style="margin-bottom:20px;">
       <div class="card-header">
