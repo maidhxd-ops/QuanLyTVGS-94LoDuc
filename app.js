@@ -578,6 +578,18 @@ function renderDashboard() {
 // ==========================================
 // 2. NHẬT KÝ GIÁM SÁT
 // ==========================================
+function getDiaryRecommendationText(d) {
+  if (!d || !d.recommendations) return '';
+  const r = d.recommendations;
+  if (r.general && r.general.trim()) return r.general.trim();
+  const legacyParts = [];
+  if (r.technical && r.technical.trim()) legacyParts.push(`Kỹ thuật nhà thầu: ${r.technical.trim()}`);
+  if (r.workers && r.workers.trim()) legacyParts.push(`Nhân công: ${r.workers.trim()}`);
+  if (r.materials && r.materials.trim()) legacyParts.push(`Vật tư: ${r.materials.trim()}`);
+  if (r.equipment && r.equipment.trim()) legacyParts.push(`Máy móc thiết bị: ${r.equipment.trim()}`);
+  return legacyParts.join('\n');
+}
+
 function renderDiaryView() {
   const filtered = appData.diaries.filter(d => {
     const matchDisc = viewFilters.diaryDiscipline === 'all' || d.discipline === viewFilters.diaryDiscipline;
@@ -608,8 +620,7 @@ function renderDiaryView() {
 
     <div class="item-list">
       ${filtered.length === 0 ? '<div class="card empty-state">Không tìm thấy bản ghi nhật ký nào phù hợp.</div>' : filtered.map(d => {
-        const rec = d.recommendations || {};
-        const hasRec = rec.technical || rec.workers || rec.materials || rec.equipment || d.workers > 0 || d.workersRequired > 0;
+        const recText = getDiaryRecommendationText(d);
         return `
           <div class="diary-card">
             <div class="item-header">
@@ -647,28 +658,10 @@ function renderDiaryView() {
               </div>
             ` : ''}
 
-            ${hasRec ? `
+            ${recText ? `
               <div class="rec-box">
-                <div class="rec-box-title">Kiến nghị của Kỹ sư TVGS trong ca trực</div>
-                <div class="rec-grid">
-                  <div class="rec-item">
-                    <strong>1. Về kỹ thuật nhà thầu</strong>
-                    ${escapeHtml(rec.technical || 'Không có kiến nghị')}
-                  </div>
-                  <div class="rec-item">
-                    <strong>2. Về công nhân</strong>
-                    ${(d.workers || d.workersRequired) ? `<div style="font-size:12px;font-weight:700;margin-bottom:3px;color:${(d.workersRequired && d.workers < d.workersRequired) ? '#dc2626' : '#059669'};">Quân số: ${d.workers || 0} / ${d.workersRequired || 0} người (Thực tế / Yêu cầu)</div>` : ''}
-                    ${escapeHtml(rec.workers || 'Không có kiến nghị')}
-                  </div>
-                  <div class="rec-item">
-                    <strong>3. Về vật tư</strong>
-                    ${escapeHtml(rec.materials || 'Không có kiến nghị')}
-                  </div>
-                  <div class="rec-item">
-                    <strong>4. Về máy móc thiết bị</strong>
-                    ${escapeHtml(rec.equipment || 'Không có kiến nghị')}
-                  </div>
-                </div>
+                <div class="rec-box-title">Kiến nghị của Kỹ sư TVGS</div>
+                <div style="font-size:13px;color:#334155;white-space:pre-line;line-height:1.5;">${escapeHtml(recText)}</div>
               </div>
             ` : ''}
 
@@ -855,20 +848,8 @@ function openDiaryModal(editId) {
         <div class="form-section-title">2. Kiến nghị của Kỹ sư TVGS</div>
 
         <div class="form-group full">
-          <label class="form-label">Kiến nghị về kỹ thuật nhà thầu</label>
-          <textarea class="textarea" style="min-height:56px;" name="recTechnical" placeholder="Tuân thủ bản vẽ, biện pháp thi công, nghiệm thu, chất lượng...">${escapeHtml(rec.technical || '')}</textarea>
-        </div>
-        <div class="form-group full">
-          <label class="form-label">Kiến nghị về công nhân</label>
-          <textarea class="textarea" style="min-height:56px;" name="recWorkers" placeholder="Quân số, tay nghề, kỷ luật, bảo hộ & an toàn lao động...">${escapeHtml(rec.workers || '')}</textarea>
-        </div>
-        <div class="form-group full">
-          <label class="form-label">Kiến nghị về vật tư</label>
-          <textarea class="textarea" style="min-height:56px;" name="recMaterials" placeholder="Chủng loại, chứng chỉ CO/CQ, tập kết & bảo quản vật tư...">${escapeHtml(rec.materials || '')}</textarea>
-        </div>
-        <div class="form-group full">
-          <label class="form-label">Kiến nghị về máy móc thiết bị của nhà thầu</label>
-          <textarea class="textarea" style="min-height:56px;" name="recEquipment" placeholder="Tình trạng vận hành, kiểm định an toàn, đáp ứng tiến độ...">${escapeHtml(rec.equipment || '')}</textarea>
+          <label class="form-label">Nội dung kiến nghị chung</label>
+          <textarea class="textarea" style="min-height:115px;" name="recGeneral" placeholder="Gợi ý ghi kiến nghị:&#10;- Về kỹ thuật nhà thầu: tuân thủ bản vẽ, biện pháp thi công, nghiệm thu, chất lượng...&#10;- Về nhân công: quân số, tay nghề, kỷ luật, bảo hộ & an toàn lao động...&#10;- Về vật tư: chủng loại, chứng chỉ CO/CQ, tập kết & bảo quản vật tư...&#10;- Về máy móc thiết bị: tình trạng vận hành, kiểm định an toàn, đáp ứng tiến độ...">${escapeHtml(getDiaryRecommendationText(existing))}</textarea>
         </div>
 
         <div class="form-group full">
@@ -1067,10 +1048,11 @@ function submitDiaryForm(e, editId) {
       summary: fd.get('summary') || '',
       completedVolumes: newCompletedVolumes,
       recommendations: {
-        technical: fd.get('recTechnical'),
-        workers: fd.get('recWorkers'),
-        materials: fd.get('recMaterials'),
-        equipment: fd.get('recEquipment')
+        general: (fd.get('recGeneral') || '').trim(),
+        technical: '',
+        workers: '',
+        materials: '',
+        equipment: ''
       },
       attachments: finalAttachments,
       image: '',
@@ -1815,38 +1797,18 @@ function renderDocsView() {
 
   // Lọc nhật ký trong kỳ báo cáo (Thứ Ba tuần này -> Thứ Ba tuần sau)
   const diariesUpToDate = appData.diaries.filter(d => isInReportRange(d.date));
-  const recGroups = [
-    { key: 'technical', label: '1. Kiến nghị về kỹ thuật nhà thầu' },
-    { key: 'workers', label: '2. Kiến nghị về công nhân' },
-    { key: 'materials', label: '3. Kiến nghị về vật tư' },
-    { key: 'equipment', label: '4. Kiến nghị về máy móc thiết bị' }
-  ];
-
-  const groupedRecs = recGroups.map(g => {
-    const items = diariesUpToDate
-      .filter(d => {
-        const hasText = d.recommendations && d.recommendations[g.key] && d.recommendations[g.key].trim() !== '';
-        if (g.key === 'workers') return hasText || d.workers > 0 || d.workersRequired > 0;
-        return hasText;
-      })
-      .map(d => {
-        let text = (d.recommendations && d.recommendations[g.key] ? d.recommendations[g.key].trim() : '');
-        if (g.key === 'workers' && (d.workers > 0 || d.workersRequired > 0)) {
-          const ratio = `[Quân số: ${d.workers || 0}/${d.workersRequired || 0}]`;
-          text = text ? `${ratio} ${text}` : ratio;
-        }
-        return {
-          date: d.date,
-          shift: d.shift || 'Cả ngày',
-          author: d.author,
-          location: d.location || d.workItem || '',
-          text
-        };
-      });
-    return { ...g, items };
-  });
+  const diaryRecItems = diariesUpToDate
+    .map(d => {
+      const recText = getDiaryRecommendationText(d);
+      const workerTag = (d.workers > 0 || d.workersRequired > 0)
+        ? `[Nhân công: ${d.workers || 0}${d.workersRequired ? '/' + d.workersRequired : ''}] `
+        : '';
+      const combined = (workerTag + recText).trim();
+      return combined ? { date: d.date, author: d.author, text: combined } : null;
+    })
+    .filter(Boolean);
   const generalRecs = (appData.generalRecommendations || []).filter(r => isInReportRange(r.date));
-  const totalRecCount = groupedRecs.reduce((sum, g) => sum + g.items.length, 0) + generalRecs.length;
+  const totalRecCount = diaryRecItems.length + generalRecs.length;
 
   return `
     <div class="report-summary-box" style="margin-bottom:20px;">
@@ -1947,22 +1909,19 @@ function renderDocsView() {
           <div style="background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:14px;">
             <div class="card-header" style="margin-bottom:10px;">
               <h5 style="font-size:13.5px;font-weight:700;color:#0f172a;">1. Kiến nghị từ Nhật ký Tư vấn giám sát</h5>
-              <span class="badge badge-info">${diariesUpToDate.length} nhật ký</span>
+              <span class="badge badge-info">${diaryRecItems.length} kiến nghị</span>
             </div>
-            <div style="display:flex;flex-direction:column;gap:10px;">
-              ${groupedRecs.map(g => `
-                <div class="rec-item" style="background:#ffffff;border-color:var(--border);padding:10px 12px;">
-                  <strong style="font-size:12.5px;color:#b45309;margin-bottom:6px;">${g.label} (${g.items.length})</strong>
-                  ${g.items.length === 0 ? '<div style="font-size:12px;color:#94a3b8;">Chưa có kiến nghị.</div>' : g.items.map(it => `
-                    <div style="font-size:12.5px;padding:6px 0;border-top:1px solid #f1f5f9;line-height:1.45;">
-                      <span style="font-weight:700;color:#92400e;">${formatDateVN(it.date)}</span>
-                      <span style="color:#64748b;"> (${escapeHtml(it.author)})</span>:
-                      <span style="color:#0f172a;">${escapeHtml(it.text)}</span>
+            ${diaryRecItems.length === 0
+              ? '<div class="empty-state" style="padding:28px 12px;font-size:12.5px;">Chưa có kiến nghị nào từ Nhật ký trong kỳ báo cáo này.</div>'
+              : `<div style="display:flex;flex-direction:column;gap:8px;">
+                  ${diaryRecItems.map(it => `
+                    <div style="background:#ffffff;border:1px solid var(--border);border-radius:8px;padding:8px 11px;font-size:12.5px;line-height:1.45;color:#0f172a;white-space:pre-line;">
+                      <span style="font-weight:700;color:#144d3f;">${formatDateVN(it.date)}</span>
+                      <span style="color:#64748b;"> (${escapeHtml(it.author)})</span>: ${escapeHtml(it.text)}
                     </div>
                   `).join('')}
-                </div>
-              `).join('')}
-            </div>
+                </div>`
+            }
           </div>
 
           <!-- Cột 2: Kiến nghị chung của các thành viên trong đoàn -->
@@ -2265,9 +2224,8 @@ function openTexoAiModal() {
     .filter(d => d.date && d.date >= reportFromDate && d.date <= reportToDate)
     .slice(0, 3)
     .map(d => {
-      const r = d.recommendations || {};
-      const parts = [r.technical, r.workers, r.materials, r.equipment].filter(Boolean);
-      return parts.length ? `[${formatDateVN(d.date)} - ${d.location || d.workItem}]: ${parts.join('; ')}` : '';
+      const txt = getDiaryRecommendationText(d);
+      return txt ? `[${formatDateVN(d.date)} - ${d.location || d.workItem}]: ${txt.replace(/\n+/g, '; ')}` : '';
     })
     .filter(Boolean)
     .join('\n');
@@ -2426,11 +2384,10 @@ function exportSummaryCSV() {
     }),
     [],
     ['II.1. TỔNG HỢP KIẾN NGHỊ TỪ NHẬT KÝ GIÁM SÁT'],
-    ['Ngày', 'Kỹ sư trực', 'Hạng mục / Vị trí', 'KN Kỹ thuật nhà thầu', 'KN Công nhân', 'KN Vật tư', 'KN Máy móc thiết bị'],
+    ['Ngày', 'Kỹ sư trực', 'Hạng mục', 'Nhân công (TT/YC)', 'Nội dung kiến nghị'],
     ...diariesInPeriod.map(d => {
-      const r = d.recommendations || {};
-      const workerRatio = (d.workers > 0 || d.workersRequired > 0) ? `[${d.workers || 0}/${d.workersRequired || 0}] ` : '';
-      return [d.date, d.author, `${d.workItem || ''} (${d.location || ''})`, r.technical || '', (workerRatio + (r.workers || '')).trim(), r.materials || '', r.equipment || ''];
+      const workerRatio = (d.workers > 0 || d.workersRequired > 0) ? `${d.workers || 0}/${d.workersRequired || 0}` : '';
+      return [d.date, d.author, d.workItem || '', workerRatio, getDiaryRecommendationText(d)];
     }),
     [],
     ['II.2. KIẾN NGHỊ CHUNG CỦA CÁC THÀNH VIÊN TRONG ĐOÀN'],
