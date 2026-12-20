@@ -337,11 +337,19 @@ function renderDashboard() {
     const matchS = viewFilters.scheduleStatus === 'all' || i.status === viewFilters.scheduleStatus;
     return matchC && matchS;
   });
-  const avgProgress = schedules.length
-    ? Math.round(schedules.reduce((s, i) => s + Number(i.actualPct || 0), 0) / schedules.length)
-    : appData.project.progress;
-  const delayedCount = schedules.filter(i => i.status === 'Chậm tiến độ').length;
-  const riskCount = schedules.filter(i => i.status === 'Nguy cơ chậm').length;
+  const reportVolumes = appData.contractVolumes || [];
+  const validVolPcts = reportVolumes
+    .filter(v => Number(v.contractQty || 0) > 0)
+    .map(v => Math.min(100, (Number(v.cumulativeQty || 0) / Number(v.contractQty)) * 100));
+  const avgProgress = validVolPcts.length > 0
+    ? Math.round(validVolPcts.reduce((s, p) => s + p, 0) / validVolPcts.length)
+    : (schedules.length
+      ? Math.round(schedules.reduce((s, i) => s + Number(i.actualPct || 0), 0) / schedules.length)
+      : appData.project.progress);
+  const delayedCount = reportVolumes.length > 0
+    ? reportVolumes.filter(v => getVolumeScheduleMeta(v).varianceDays < 0).length
+    : schedules.filter(i => i.status === 'Chậm tiến độ').length;
+  const totalTrackedItems = reportVolumes.length > 0 ? reportVolumes.length : schedules.length;
 
   // Biểu đồ nhân lực 7 ngày (tự động tổng hợp từ nhật ký nếu chưa có lịch sử)
   const manpowerData = (appData.manpowerHistory && appData.manpowerHistory.length > 0)
@@ -353,24 +361,6 @@ function renderDashboard() {
   const hour = new Date().getHours();
   const greetingText = hour < 12 ? 'Chào buổi sáng' : hour < 18 ? 'Chào buổi chiều' : 'Chào buổi tối';
   const currentUserName = getCurrentRole().name || 'KS. Nguyễn Văn Mai';
-  const reportVolumes = appData.contractVolumes || [];
-  const findMatchedSchedule = (volName) => {
-    if (!schedules.length) return null;
-    const normV = normalizeVolName(volName);
-    let hit = schedules.find(s => {
-      const normS = normalizeVolName(s.packageName);
-      return normS.includes(normV) || normV.includes(normS);
-    });
-    if (!hit) {
-      if (normV.includes('coc') || normV.includes('cock')) {
-        hit = schedules.find(s => normalizeVolName(s.packageName).includes('coc'));
-      } else if (normV.includes('tuong vay')) {
-        hit = schedules.find(s => normalizeVolName(s.packageName).includes('tuong vay'));
-      }
-    }
-    if (!hit && schedules.length === 1) hit = schedules[0];
-    return hit || null;
-  };
 
   return `
     <div class="nf-greeting">
@@ -382,9 +372,9 @@ function renderDashboard() {
       <div class="nf-hero-banner">
         <div style="position:relative;z-index:1;">
           <div class="nf-hero-eyebrow">Cập nhật dự án • 94 Lò Đúc</div>
-          <div class="nf-hero-title">Tiến độ tổng thể đạt ${avgProgress}% (${schedules.length} hạng mục)</div>
+          <div class="nf-hero-title">Tiến độ tổng thể đạt ${avgProgress}% (${totalTrackedItems} hạng mục)</div>
           <div class="nf-hero-desc">
-            ${delayedCount} chậm tiến độ • ${riskCount} nguy cơ chậm • Quân số TVGS trực: ${presentStaff}/${totalStaff} kỹ sư
+            ${delayedCount} hạng mục chậm • Quân số TVGS trực: ${presentStaff}/${totalStaff} kỹ sư
           </div>
 
           ${reportVolumes.length > 0 ? `
@@ -415,144 +405,6 @@ function renderDashboard() {
           <button class="nf-hero-btn-ghost" onclick="switchView('docs')">Xem báo cáo tuần</button>
           <button class="nf-hero-btn" onclick="openDiaryModal()">📝 Ghi nhật ký giám sát</button>
         </div>
-      </div>
-    </div>
-
-    <!-- TIẾN ĐỘ DỰ ÁN & NHÀ THẦU -->
-    <div class="card" style="margin-bottom:20px;">
-      <div class="card-header">
-        <div>
-          <h3 class="card-title">Tiến độ dự án & Theo dõi nhà thầu</h3>
-          <p style="font-size:12px;color:#64748b;margin-top:2px;">So sánh % Kế hoạch (thanh xám) vs % Thực tế (thanh màu) theo từng gói thầu</p>
-        </div>
-        <div class="filter-group">
-          <select class="select" style="padding:6px 10px;font-size:12.5px;" onchange="viewFilters.scheduleContractor=this.value;renderCurrentView()">
-            <option value="all" ${viewFilters.scheduleContractor === 'all' ? 'selected' : ''}>Tất cả nhà thầu</option>
-            ${contractors.map(c => `<option value="${escapeHtml(c)}" ${viewFilters.scheduleContractor === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
-          </select>
-          <select class="select" style="padding:6px 10px;font-size:12.5px;" onchange="viewFilters.scheduleStatus=this.value;renderCurrentView()">
-            <option value="all" ${viewFilters.scheduleStatus === 'all' ? 'selected' : ''}>Tất cả trạng thái</option>
-            <option value="Đúng tiến độ" ${viewFilters.scheduleStatus === 'Đúng tiến độ' ? 'selected' : ''}>Đúng tiến độ</option>
-            <option value="Nguy cơ chậm" ${viewFilters.scheduleStatus === 'Nguy cơ chậm' ? 'selected' : ''}>Nguy cơ chậm</option>
-            <option value="Chậm tiến độ" ${viewFilters.scheduleStatus === 'Chậm tiến độ' ? 'selected' : ''}>Chậm tiến độ</option>
-            <option value="Hoàn thành" ${viewFilters.scheduleStatus === 'Hoàn thành' ? 'selected' : ''}>Hoàn thành</option>
-          </select>
-          <button class="btn btn-xs btn-accent" onclick="openScheduleModal()">📤 Upload / Thêm mốc</button>
-        </div>
-      </div>
-      <!-- Desktop Table (co gọn 5 cột vừa khít màn hình, sửa trực tiếp Mốc bắt đầu / kết thúc) -->
-      <div class="table-wrap report-vol-desktop">
-        <table style="width:100%;font-size:12.5px;">
-          <thead>
-            <tr>
-              <th style="padding:7px 6px;">Hạng mục & Nhà thầu</th>
-              <th style="padding:7px 6px;width:128px;">Mốc bắt đầu</th>
-              <th style="padding:7px 6px;width:128px;">Mốc kết thúc</th>
-              <th style="padding:7px 6px;width:165px;">Kế hoạch vs Thực tế</th>
-              <th style="padding:7px 6px;width:130px;text-align:center;">Chênh lệch & Trạng thái</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${filteredSchedules.length === 0 ? '<tr><td colspan="5" class="empty-state">Chưa có hạng mục tiến độ. Bấm "Upload / Thêm mốc" để nạp từ PDF/Excel.</td></tr>' : filteredSchedules.map(item => {
-              const diffPct = item.actualPct - item.plannedPct;
-              const barColor = item.status === 'Chậm tiến độ' ? '#ef4444' : item.status === 'Nguy cơ chậm' ? '#f59e0b' : '#144d3f';
-              const varText = item.varianceDays < 0
-                ? `<span style="color:#dc2626;font-weight:700;font-size:12px;">Chậm ${Math.abs(item.varianceDays)} ngày</span>`
-                : item.varianceDays > 0
-                  ? `<span style="color:#15803d;font-weight:700;font-size:12px;">Sớm ${item.varianceDays} ngày</span>`
-                  : `<span style="color:#475569;font-weight:600;font-size:12px;">Đúng hạn</span>`;
-              return `
-                <tr>
-                  <td style="padding:7px 6px;">
-                    <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-                      <strong style="color:var(--text-main);font-size:13px;">${escapeHtml(item.packageName)}</strong>
-                      <span class="no-print" style="display:inline-flex;gap:2px;">
-                        <button type="button" style="border:none;background:none;cursor:pointer;font-size:11.5px;color:#64748b;padding:1px 2px;" onclick="openUpdateScheduleModal('${item.id}')" title="Cập nhật tiến độ">✏️</button>
-                        ${hasPermission('manage_docs') ? `<button type="button" style="border:none;background:none;cursor:pointer;font-size:11.5px;color:#dc2626;padding:1px 2px;" onclick="deleteSchedule('${item.id}')" title="Xóa hạng mục">🗑</button>` : ''}
-                      </span>
-                    </div>
-                    <div style="font-size:11.5px;color:var(--primary);font-weight:600;">${escapeHtml(item.contractor)}</div>
-                    ${item.note ? `<div style="font-size:11px;color:#64748b;margin-top:2px;">${escapeHtml(item.note)}</div>` : ''}
-                  </td>
-                  <td style="padding:7px 6px;">
-                    <input class="input" type="date" value="${escapeHtml(item.startDate || '')}" style="width:118px;padding:3px 5px;font-size:11.5px;" onchange="updateScheduleDateInline('${item.id}', 'startDate', this.value)" title="Bấm để sửa Mốc bắt đầu" />
-                  </td>
-                  <td style="padding:7px 6px;">
-                    <input class="input" type="date" value="${escapeHtml(item.endDate || '')}" style="width:118px;padding:3px 5px;font-size:11.5px;font-weight:600;" onchange="updateScheduleDateInline('${item.id}', 'endDate', this.value)" title="Bấm để sửa Mốc kết thúc" />
-                  </td>
-                  <td style="padding:7px 6px;">
-                    <div style="font-size:11px;color:#64748b;display:flex;justify-content:space-between;margin-bottom:3px;">
-                      <span>KH: <strong>${item.plannedPct}%</strong></span>
-                      <span>TT: <strong style="color:${barColor}">${item.actualPct}%</strong> (${diffPct >= 0 ? '+' : ''}${diffPct}%)</span>
-                    </div>
-                    <div class="progress-track" style="height:4px;margin-bottom:3px;">
-                      <div class="progress-fill" style="width:${item.plannedPct}%;background:#94a3b8;"></div>
-                    </div>
-                    <div class="progress-track" style="height:6px;">
-                      <div class="progress-fill" style="width:${item.actualPct}%;background:${barColor};"></div>
-                    </div>
-                  </td>
-                  <td style="padding:7px 6px;text-align:center;">
-                    <div style="margin-bottom:3px;">${varText}</div>
-                    <div>${renderScheduleStatusBadge(item.status)}</div>
-                  </td>
-                </tr>
-              `;
-            }).join('')}
-          </tbody>
-        </table>
-      </div>
-
-      <!-- Mobile Compact Cards (xem full trên màn hình điện thoại, sửa trực tiếp ngày) -->
-      <div class="report-vol-mobile">
-        ${filteredSchedules.length === 0 ? '<div class="empty-state" style="padding:18px 8px;font-size:12.5px;">Chưa có hạng mục tiến độ. Bấm "Upload / Thêm mốc" để nạp từ PDF/Excel.</div>' : filteredSchedules.map(item => {
-          const diffPct = item.actualPct - item.plannedPct;
-          const barColor = item.status === 'Chậm tiến độ' ? '#ef4444' : item.status === 'Nguy cơ chậm' ? '#f59e0b' : '#144d3f';
-          const varText = item.varianceDays < 0
-            ? `<span style="color:#dc2626;font-weight:700;font-size:11.5px;">Chậm ${Math.abs(item.varianceDays)} ngày</span>`
-            : item.varianceDays > 0
-              ? `<span style="color:#15803d;font-weight:700;font-size:11.5px;">Sớm ${item.varianceDays} ngày</span>`
-              : `<span style="color:#475569;font-weight:600;font-size:11.5px;">Đúng hạn</span>`;
-          return `
-            <div class="vol-mobile-card">
-              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;margin-bottom:6px;">
-                <div style="min-width:0;">
-                  <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
-                    <strong style="font-size:13px;color:#111827;">${escapeHtml(item.packageName)}</strong>
-                    <button type="button" style="border:none;background:none;cursor:pointer;font-size:11.5px;padding:0 2px;" onclick="openUpdateScheduleModal('${item.id}')" title="Cập nhật">✏️</button>
-                    ${hasPermission('manage_docs') ? `<button type="button" style="border:none;background:none;cursor:pointer;font-size:11.5px;padding:0 2px;" onclick="deleteSchedule('${item.id}')" title="Xóa">🗑</button>` : ''}
-                  </div>
-                  <div style="font-size:11.5px;color:var(--primary);font-weight:600;">${escapeHtml(item.contractor)}</div>
-                </div>
-                <div style="text-align:right;flex-shrink:0;">
-                  <div>${renderScheduleStatusBadge(item.status)}</div>
-                  <div style="margin-top:2px;">${varText}</div>
-                </div>
-              </div>
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
-                <div>
-                  <label style="display:block;font-size:10.5px;color:#64748b;margin-bottom:2px;">Mốc bắt đầu</label>
-                  <input class="input" type="date" value="${escapeHtml(item.startDate || '')}" style="width:100%;padding:3px 5px;font-size:11.5px;" onchange="updateScheduleDateInline('${item.id}', 'startDate', this.value)" />
-                </div>
-                <div>
-                  <label style="display:block;font-size:10.5px;color:#64748b;margin-bottom:2px;">Mốc kết thúc</label>
-                  <input class="input" type="date" value="${escapeHtml(item.endDate || '')}" style="width:100%;padding:3px 5px;font-size:11.5px;font-weight:600;" onchange="updateScheduleDateInline('${item.id}', 'endDate', this.value)" />
-                </div>
-              </div>
-              <div style="font-size:11px;color:#64748b;display:flex;justify-content:space-between;margin-bottom:3px;">
-                <span>KH: <strong>${item.plannedPct}%</strong></span>
-                <span>TT: <strong style="color:${barColor}">${item.actualPct}%</strong> (${diffPct >= 0 ? '+' : ''}${diffPct}%)</span>
-              </div>
-              <div class="progress-track" style="height:4px;margin-bottom:3px;">
-                <div class="progress-fill" style="width:${item.plannedPct}%;background:#94a3b8;"></div>
-              </div>
-              <div class="progress-track" style="height:6px;">
-                <div class="progress-fill" style="width:${item.actualPct}%;background:${barColor};"></div>
-              </div>
-              ${item.note ? `<div style="font-size:11px;color:#64748b;margin-top:5px;">${escapeHtml(item.note)}</div>` : ''}
-            </div>
-          `;
-        }).join('')}
       </div>
     </div>
 
