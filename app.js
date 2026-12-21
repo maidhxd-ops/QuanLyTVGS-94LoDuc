@@ -954,16 +954,20 @@ function submitDiaryForm(e, editId) {
 
   const selectedFiles = fileInput && fileInput.files ? Array.from(fileInput.files) : [];
   if (selectedFiles.length > 0) {
+    if (getDriveScriptUrl()) showToast(`☁️ Đang tải ${selectedFiles.length} file lên Google Drive...`);
     Promise.all(selectedFiles.map((f, idx) => new Promise((resolve) => {
-      readAttachmentFile(f, (dataUrl, isImg) => {
+      readAttachmentFile(f, (dataUrl, isImg, driveMeta) => {
         if (!dataUrl) { resolve(null); return; }
         resolve({
           id: `att_${Date.now()}_${idx}`,
           name: f.name,
           data: dataUrl,
-          isImage: !!isImg
+          isImage: !!isImg,
+          driveUrl: driveMeta ? driveMeta.driveUrl : '',
+          previewUrl: driveMeta ? driveMeta.previewUrl : '',
+          downloadUrl: driveMeta ? driveMeta.downloadUrl : ''
         });
-      });
+      }, 'NhatKy');
     }))).then((results) => {
       saveRecord(results.filter(Boolean));
     });
@@ -972,23 +976,87 @@ function submitDiaryForm(e, editId) {
   }
 }
 
-function readAttachmentFile(file, callback) {
-  if (!file) { callback('', false); return; }
+function getDriveScriptUrl() {
+  const fromProject = appData && appData.project && appData.project.driveScriptUrl ? appData.project.driveScriptUrl.trim() : '';
+  const fromLocal = (localStorage.getItem('tvgs_94loduc_drive_url') || '').trim();
+  return fromProject || fromLocal;
+}
+
+async function uploadToGoogleDriveBridge(file, subFolder) {
+  const scriptUrl = getDriveScriptUrl();
+  if (!scriptUrl) return null;
+  if (file.size > 20 * 1024 * 1024) {
+    showToast('File vượt quá 20MB — vui lòng nén nhỏ hơn trước khi tải lên Google Drive.');
+    return null;
+  }
+  const base64 = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const res = String(ev.target.result || '');
+      const idx = res.indexOf(',');
+      resolve(idx >= 0 ? res.slice(idx + 1) : res);
+    };
+    reader.onerror = () => reject(new Error('Không đọc được file'));
+    reader.readAsDataURL(file);
+  });
+
+  const resp = await fetch(scriptUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      action: 'upload',
+      folder: subFolder || 'Khac',
+      fileName: file.name,
+      mimeType: file.type || 'application/octet-stream',
+      base64
+    })
+  });
+  const json = await resp.json();
+  if (!json || !json.ok) {
+    throw new Error((json && json.error) || 'Google Drive trả về lỗi');
+  }
+  return json;
+}
+
+function readAttachmentFile(file, callback, subFolder) {
+  if (!file) { callback('', false, null); return; }
   const isImage = (file.type && file.type.startsWith('image/')) || /\.(png|jpe?g|gif|webp)$/i.test(file.name);
+
+  if (getDriveScriptUrl()) {
+    uploadToGoogleDriveBridge(file, subFolder || 'TaiLieu')
+      .then((res) => {
+        if (res && res.ok) {
+          const displayUrl = isImage ? (res.thumbUrl || res.driveUrl) : (res.previewUrl || res.driveUrl);
+          callback(displayUrl, isImage, res);
+          return;
+        }
+        fallbackLocalAttachment(file, isImage, callback);
+      })
+      .catch((err) => {
+        console.warn('Lỗi tải lên Google Drive, chuyển sang lưu dự phòng:', err);
+        showToast('Không kết nối được Google Drive — đang lưu dự phòng trên Firebase.');
+        fallbackLocalAttachment(file, isImage, callback);
+      });
+    return;
+  }
+  fallbackLocalAttachment(file, isImage, callback);
+}
+
+function fallbackLocalAttachment(file, isImage, callback) {
   if (isImage) {
-    compressImageFile(file, 1000, 0.78, (compressed) => callback(compressed, true));
+    compressImageFile(file, 1000, 0.78, (compressed) => callback(compressed, true, null));
     return;
   }
   if (file.size > 4.5 * 1024 * 1024) {
-    showToast('File vượt quá 4.5MB — vui lòng nén nhỏ hơn để đồng bộ đám mây.');
-    callback('', false);
+    showToast('File vượt quá 4.5MB — hãy kết nối Google Drive (góc trái dưới) để tải file nặng tới 20MB.');
+    callback('', false, null);
     return;
   }
   const reader = new FileReader();
-  reader.onload = (ev) => callback(ev.target.result || '', false);
+  reader.onload = (ev) => callback(ev.target.result || '', false, null);
   reader.onerror = () => {
     showToast('Không thể đọc file đính kèm.');
-    callback('', false);
+    callback('', false, null);
   };
   reader.readAsDataURL(file);
 }
@@ -1022,6 +1090,11 @@ function downloadDataUrl(dataUrl, filename) {
 function openAttachmentViewer(kind, id, attIndex) {
   let dataUrl = '';
   let fileName = 'Tài liệu đính kèm';
+  let driveUrl = '';
+  let previewUrl = '';
+  let downloadUrl = '';
+  let explicitImg = false;
+
   if (kind === 'diary_att') {
     const d = (appData.diaries || []).find(x => x.id === id);
     const atts = getDiaryAttachments(d);
@@ -1029,11 +1102,16 @@ function openAttachmentViewer(kind, id, attIndex) {
     if (!att || !att.data) return;
     dataUrl = att.data;
     fileName = att.name || `Tep_NhatKy_${d.id}`;
+    driveUrl = att.driveUrl || '';
+    previewUrl = att.previewUrl || '';
+    downloadUrl = att.downloadUrl || '';
+    explicitImg = !!att.isImage;
   } else if (kind === 'diary') {
     const d = (appData.diaries || []).find(x => x.id === id);
     if (!d || !d.image) return;
     dataUrl = d.image;
     fileName = d.attachmentName || `Anh_NhatKy_${d.id}.jpg`;
+    explicitImg = true;
   } else if (kind === 'diary_file') {
     const d = (appData.diaries || []).find(x => x.id === id);
     if (!d || !d.attachmentData) return;
@@ -1047,16 +1125,26 @@ function openAttachmentViewer(kind, id, attIndex) {
     }
     dataUrl = doc.attachmentData;
     fileName = doc.attachmentName || `CongVan_${doc.id}`;
+    driveUrl = doc.driveUrl || '';
+    previewUrl = doc.previewUrl || '';
+    downloadUrl = doc.downloadUrl || '';
   }
 
-  const isImg = dataUrl.startsWith('data:image/');
+  const isRemoteDrive = /^https?:\/\//i.test(dataUrl);
+  const isImg = explicitImg || dataUrl.startsWith('data:image/') || /lh3\.googleusercontent\.com/i.test(dataUrl);
   const isPdf = dataUrl.startsWith('data:application/pdf');
-  const blobUrl = dataUrlToBlobUrl(dataUrl);
-  window._lastViewerData = { dataUrl, fileName };
+  const blobUrl = isRemoteDrive ? (driveUrl || dataUrl) : dataUrlToBlobUrl(dataUrl);
+  window._lastViewerData = { dataUrl, fileName, downloadUrl, isRemoteDrive };
 
   let previewHtml = '';
   if (isImg) {
     previewHtml = `<div style="text-align:center;"><img src="${dataUrl}" alt="${escapeHtml(fileName)}" style="max-width:100%;max-height:65vh;border-radius:8px;border:1px solid var(--border);" /></div>`;
+  } else if (isRemoteDrive) {
+    const iframeSrc = previewUrl || dataUrl;
+    previewHtml = `
+      <iframe src="${iframeSrc}" style="width:100%;height:62vh;border:1px solid var(--border);border-radius:8px;" allow="autoplay"></iframe>
+      <p style="font-size:12px;color:#64748b;margin-top:8px;">Tệp đang lưu trên <strong>Google Drive</strong>. Bấm <strong>Mở trên Google Drive</strong> hoặc <strong>Tải xuống</strong> nếu cần xem toàn màn hình.</p>
+    `;
   } else if (isPdf) {
     previewHtml = `
       <iframe src="${blobUrl}" style="width:100%;height:62vh;border:1px solid var(--border);border-radius:8px;"></iframe>
@@ -1075,8 +1163,11 @@ function openAttachmentViewer(kind, id, attIndex) {
   openModal(`Xem tài liệu — ${fileName}`, `
     ${previewHtml}
     <div class="form-actions">
-      <a class="btn btn-outline btn-sm" href="${blobUrl}" target="_blank" rel="noopener">↗ Mở tab mới</a>
-      <button type="button" class="btn btn-primary btn-sm" onclick="downloadDataUrl(window._lastViewerData.dataUrl, window._lastViewerData.fileName)">⬇ Tải xuống</button>
+      <a class="btn btn-outline btn-sm" href="${blobUrl}" target="_blank" rel="noopener">↗ ${isRemoteDrive ? 'Mở trên Google Drive' : 'Mở tab mới'}</a>
+      ${isRemoteDrive && downloadUrl
+        ? `<a class="btn btn-primary btn-sm" href="${downloadUrl}" target="_blank" rel="noopener">⬇ Tải xuống</a>`
+        : `<button type="button" class="btn btn-primary btn-sm" onclick="downloadDataUrl(window._lastViewerData.dataUrl, window._lastViewerData.fileName)">⬇ Tải xuống</button>`
+      }
       <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">Đóng</button>
     </div>
   `);
@@ -2245,7 +2336,7 @@ function submitTexoAiForm(e) {
   const fd = new FormData(e.target);
   const fileInput = document.getElementById('texoFileInput');
   const file = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
-  const finishSave = (fileData) => {
+  const finishSave = (fileData, driveMeta) => {
     appData.documents.unshift({
       id: `CV-2026-${String(appData.documents.length + 46)}`,
       direction: 'Đi',
@@ -2256,15 +2347,20 @@ function submitTexoAiForm(e) {
       status: 'Đang theo dõi',
       source: 'AI (Texo E)',
       attachmentName: file ? file.name : '',
-      attachmentData: fileData || ''
+      attachmentData: fileData || '',
+      driveUrl: driveMeta ? driveMeta.driveUrl : '',
+      previewUrl: driveMeta ? driveMeta.previewUrl : '',
+      downloadUrl: driveMeta ? driveMeta.downloadUrl : ''
     });
     saveAppData(appData);
     closeModal();
     showToast('Đã lưu công văn tổng hợp từ AI (Texo E)!');
     renderCurrentView();
   };
-  if (file) readAttachmentFile(file, (dataUrl) => finishSave(dataUrl));
-  else finishSave('');
+  if (file) {
+    if (getDriveScriptUrl()) showToast('☁️ Đang tải file công văn lên Google Drive...');
+    readAttachmentFile(file, (dataUrl, _isImg, driveMeta) => finishSave(dataUrl, driveMeta), 'CongVan');
+  } else finishSave('', null);
 }
 
 function openDocModal(editId) {
@@ -2329,7 +2425,7 @@ function submitDocForm(e, editId) {
   const file = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
   const existing = editId ? (appData.documents || []).find(d => d.id === editId) : null;
 
-  const finishSave = (fileData) => {
+  const finishSave = (fileData, driveMeta) => {
     if (existing) {
       existing.direction = fd.get('direction');
       existing.number = fd.get('number');
@@ -2338,9 +2434,12 @@ function submitDocForm(e, editId) {
       existing.partner = fd.get('partner');
       existing.status = fd.get('status');
       if (file) {
-        existing.source = 'Upload file';
+        existing.source = driveMeta ? 'Google Drive' : 'Upload file';
         existing.attachmentName = file.name;
         existing.attachmentData = fileData || '';
+        existing.driveUrl = driveMeta ? driveMeta.driveUrl : '';
+        existing.previewUrl = driveMeta ? driveMeta.previewUrl : '';
+        existing.downloadUrl = driveMeta ? driveMeta.downloadUrl : '';
       }
       saveAppData(appData);
       closeModal();
@@ -2355,18 +2454,23 @@ function submitDocForm(e, editId) {
         subject: fd.get('subject'),
         partner: fd.get('partner'),
         status: fd.get('status'),
-        source: file ? 'Upload file' : 'Nhập trực tiếp',
+        source: file ? (driveMeta ? 'Google Drive' : 'Upload file') : 'Nhập trực tiếp',
         attachmentName: file ? file.name : '',
-        attachmentData: fileData || ''
+        attachmentData: fileData || '',
+        driveUrl: driveMeta ? driveMeta.driveUrl : '',
+        previewUrl: driveMeta ? driveMeta.previewUrl : '',
+        downloadUrl: driveMeta ? driveMeta.downloadUrl : ''
       });
       saveAppData(appData);
       closeModal();
-      showToast('Đã lưu công văn và file đính kèm!');
+      showToast(driveMeta ? 'Đã lưu công văn & tải file lên Google Drive!' : 'Đã lưu công văn và file đính kèm!');
       renderCurrentView();
     }
   };
-  if (file) readAttachmentFile(file, (dataUrl) => finishSave(dataUrl));
-  else finishSave('');
+  if (file) {
+    if (getDriveScriptUrl()) showToast('☁️ Đang tải file công văn lên Google Drive...');
+    readAttachmentFile(file, (dataUrl, _isImg, driveMeta) => finishSave(dataUrl, driveMeta), 'CongVan');
+  } else finishSave('', null);
 }
 
 function deleteDoc(id) {
@@ -3217,6 +3321,128 @@ function deleteSchedule(id) {
   saveAppData(appData);
   showToast('Đã xóa hạng mục tiến độ.');
   renderCurrentView();
+}
+
+function openDriveConfigModal() {
+  const currentUrl = getDriveScriptUrl();
+  const folderUrl = (appData.project && appData.project.driveFolderUrl) || '';
+  const isAdmin = hasPermission('manage_users');
+  openModal('☁️ Kết nối Google Drive & Sao lưu dữ liệu', `
+    <div style="font-size:13px;line-height:1.55;color:#334155;">
+      <div style="background:#edf5f2;border:1px solid #a7d7c5;border-radius:9px;padding:10px 12px;margin-bottom:12px;">
+        <strong style="color:#144d3f;">Mô hình Kết hợp tối ưu (Firebase + Google Drive):</strong><br/>
+        • <strong>Firebase</strong> lưu chữ/số liệu (đồng bộ tức thì 0,1 giây giữa mọi thiết bị).<br/>
+        • <strong>Google Drive</strong> lưu <strong>ảnh hiện trường gốc, file công văn nặng (tới 20MB)</strong> vào thư mục <code>TVGS_94_Lo_Duc_Files</code> và <strong>sao lưu toàn bộ dữ liệu</strong>.
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Trạng thái kết nối Google Drive</label>
+        <div id="driveStatusLine" style="font-size:13px;font-weight:600;color:${currentUrl ? '#15803d' : '#64748b'};">
+          ${currentUrl ? '🟢 Đã cấu hình đường dẫn Google Drive Web App' : '⚪ Chưa kết nối (đang lưu file dự phòng trong Firebase)'}
+        </div>
+        ${folderUrl ? `<div style="margin-top:4px;"><a href="${escapeHtml(folderUrl)}" target="_blank" rel="noopener" style="color:var(--primary);font-weight:600;">📂 Mở thư mục TVGS_94_Lo_Duc_Files trên Google Drive ↗</a></div>` : ''}
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Đường dẫn Google Apps Script Web App (kết thúc bằng <code>/exec</code>)</label>
+        <input class="input" type="url" id="driveScriptUrlInput" value="${escapeHtml(currentUrl)}" placeholder="https://script.google.com/macros/s/.../exec" ${isAdmin ? '' : 'readonly'} />
+        ${!isAdmin ? '<small style="color:#64748b;">Chỉ Admin (KS. Nguyễn Văn Mai) mới có quyền thay đổi đường dẫn Google Drive chung của đoàn.</small>' : ''}
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+        ${isAdmin ? '<button type="button" class="btn btn-primary btn-sm" onclick="saveAndTestDriveConfig()">💾 Lưu & Kiểm tra kết nối</button>' : ''}
+        <button type="button" class="btn btn-outline btn-sm" style="color:var(--primary);border-color:#a7d7c5;" onclick="backupAllDataToGoogleDrive()">☁️ Sao lưu dữ liệu lên Drive ngay</button>
+      </div>
+
+      <details style="background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:9px 11px;font-size:12px;color:#475569;">
+        <summary style="cursor:pointer;font-weight:700;color:#144d3f;">📖 Hướng dẫn lấy link Google Drive Web App (chỉ làm 1 lần, mất 2 phút)</summary>
+        <ol style="padding-left:18px;margin-top:8px;display:flex;flex-direction:column;gap:4px;">
+          <li>Mở <a href="https://script.google.com" target="_blank" rel="noopener" style="color:var(--primary);font-weight:600;">script.google.com</a> → bấm <strong>Dự án mới (New project)</strong>.</li>
+          <li>Xóa code mẫu, dán toàn bộ nội dung file <code>GoogleDrive_AppsScript.gs</code> vào rồi bấm Lưu (<code>Ctrl+S</code>).</li>
+          <li>Bấm <strong>Triển khai (Deploy)</strong> → <strong>Tùy chọn triển khai mới (New deployment)</strong> → chọn loại <strong>Ứng dụng web (Web app)</strong>.</li>
+          <li>Mục <em>Thực thi dưới dạng</em> chọn <strong>Tôi (Me)</strong>; mục <em>Ai có quyền truy cập</em> chọn <strong>Bất kỳ ai (Anyone)</strong> → bấm <strong>Triển khai</strong> & cấp quyền Drive.</li>
+          <li>Copy đường link kết thúc bằng <code>/exec</code> dán vào ô trên rồi bấm <strong>Lưu & Kiểm tra kết nối</strong> — cả đoàn sẽ tự động dùng chung!</li>
+        </ol>
+      </details>
+    </div>
+    <div class="form-actions">
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+  `);
+}
+
+async function saveAndTestDriveConfig() {
+  const input = document.getElementById('driveScriptUrlInput');
+  const statusEl = document.getElementById('driveStatusLine');
+  const url = (input ? input.value : '').trim();
+  if (!appData.project) appData.project = {};
+  if (!url) {
+    appData.project.driveScriptUrl = '';
+    appData.project.driveFolderUrl = '';
+    localStorage.removeItem('tvgs_94loduc_drive_url');
+    saveAppData(appData);
+    showToast('Đã ngắt kết nối Google Drive.');
+    openDriveConfigModal();
+    return;
+  }
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/i.test(url)) {
+    if (statusEl) {
+      statusEl.style.color = '#dc2626';
+      statusEl.textContent = '🔴 Đường dẫn chưa đúng định dạng (phải là link https://script.google.com/macros/s/.../exec).';
+    }
+    return;
+  }
+  if (statusEl) {
+    statusEl.style.color = '#d97706';
+    statusEl.textContent = '🟡 Đang kiểm tra kết nối tới Google Drive...';
+  }
+  try {
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'ping' })
+    });
+    const json = await resp.json();
+    if (!json || !json.ok) throw new Error((json && json.error) || 'Không nhận được phản hồi hợp lệ');
+    appData.project.driveScriptUrl = url;
+    appData.project.driveFolderUrl = json.folderUrl || '';
+    localStorage.setItem('tvgs_94loduc_drive_url', url);
+    saveAppData(appData);
+    showToast(`🟢 Đã kết nối Google Drive thành công! Thư mục: ${json.folderName || 'TVGS_94_Lo_Duc_Files'}`);
+    openDriveConfigModal();
+  } catch (err) {
+    if (statusEl) {
+      statusEl.style.color = '#dc2626';
+      statusEl.textContent = '🔴 Không kết nối được: ' + (err && err.message ? err.message : 'Hãy kiểm tra quyền Anyone khi Deploy');
+    }
+  }
+}
+
+async function backupAllDataToGoogleDrive() {
+  const url = getDriveScriptUrl();
+  if (!url) {
+    showToast('Bạn hãy dán đường dẫn Google Drive Web App và bấm Lưu trước khi sao lưu nhé.');
+    return;
+  }
+  showToast('☁️ Đang sao lưu toàn bộ dữ liệu lên Google Drive...');
+  try {
+    const now = new Date();
+    const stamp = `${todayISO()}_${String(now.getHours()).padStart(2, '0')}h${String(now.getMinutes()).padStart(2, '0')}`;
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'backup',
+        fileName: `Backup_TVGS_94LoDuc_${stamp}.json`,
+        content: appData
+      })
+    });
+    const json = await resp.json();
+    if (!json || !json.ok) throw new Error((json && json.error) || 'Sao lưu thất bại');
+    showToast(`🟢 Đã sao lưu thành công file "${json.name}" lên Google Drive!`);
+  } catch (err) {
+    showToast('🔴 Lỗi sao lưu Google Drive: ' + (err && err.message ? err.message : 'Thử lại sau'));
+  }
 }
 
 function handleResetDemo() {
