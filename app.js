@@ -255,6 +255,36 @@ function isMainAdminUser() {
   return !!(loggedInUser && (loggedInUser.username || '').toLowerCase() === 'admin.mai');
 }
 
+function isAnyAdmin() {
+  if (isMainAdminUser()) return true;
+  return !!(loggedInUser && loggedInUser.accountRole === 'Admin');
+}
+
+function isOwnerRecord(authorName) {
+  if (!loggedInUser || !authorName) return false;
+  return String(loggedInUser.name || '').trim() === String(authorName).trim();
+}
+
+function canEditDiaryItem(d) {
+  if (isAnyAdmin()) return true;
+  if (!hasPermission('create_diary')) return false;
+  return isOwnerRecord(d && d.author);
+}
+
+function canManageContractVolumes() {
+  return isAnyAdmin();
+}
+
+function canEditGeneralRecItem(r) {
+  return isAnyAdmin() || isOwnerRecord(r && r.author);
+}
+
+function canEditDocItem(doc) {
+  if (isAnyAdmin()) return true;
+  if (loggedInUser && loggedInUser.accountRole === 'Thư ký') return true;
+  return isOwnerRecord(doc && doc.author);
+}
+
 function renderRoleCard() {
   const role = getCurrentRole();
   const switcher = document.getElementById('roleSwitcher');
@@ -552,7 +582,7 @@ function renderDiaryView() {
           <option value="An toàn (HSE)" ${viewFilters.diaryDiscipline === 'An toàn (HSE)' ? 'selected' : ''}>An toàn (HSE)</option>
         </select>
       </div>
-      <button class="btn btn-primary" onclick="openDiaryModal()">+ Nhập nhật ký</button>
+      ${hasPermission('create_diary') ? '<button class="btn btn-primary" onclick="openDiaryModal()">+ Nhập nhật ký</button>' : '<span class="badge badge-neutral">Chế độ xem</span>'}
     </div>
 
     <div class="item-list">
@@ -635,7 +665,7 @@ function renderDiaryView() {
                 }
               </span>
               <div style="display:flex;gap:8px;">
-                <button class="btn btn-xs btn-outline" onclick="openDiaryModal('${d.id}')">✏️ Sửa nhật ký</button>
+                ${canEditDiaryItem(d) ? `<button class="btn btn-xs btn-outline" onclick="openDiaryModal('${d.id}')">✏️ Sửa nhật ký</button>` : ''}
               </div>
             </div>
           </div>
@@ -708,6 +738,10 @@ function openDiaryModal(editId) {
     return;
   }
   const existing = editId ? (appData.diaries || []).find(d => d.id === editId) : null;
+  if (existing && !canEditDiaryItem(existing)) {
+    showToast('Bạn chỉ được sửa nhật ký của chính mình. Chỉ Admin mới có quyền sửa mọi nhật ký.');
+    return;
+  }
   window._editingDiaryAttachments = existing ? getDiaryAttachments(existing) : [];
   const rec = (existing && existing.recommendations) || {};
   const dDate = (existing && existing.date) || todayISO();
@@ -803,7 +837,7 @@ function openDiaryModal(editId) {
 
       <div class="form-actions" style="justify-content:space-between;">
         <div>
-          ${existing && hasPermission('manage_docs') ? `<button type="button" class="btn btn-xs btn-danger-outline" onclick="closeModal();deleteDiary('${existing.id}')">Xóa nhật ký</button>` : ''}
+          ${existing && canEditDiaryItem(existing) ? `<button type="button" class="btn btn-xs btn-danger-outline" onclick="closeModal();deleteDiary('${existing.id}')">Xóa nhật ký</button>` : ''}
         </div>
         <div style="display:flex;gap:8px;">
           <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">Hủy</button>
@@ -1271,8 +1305,12 @@ function compressImageFile(file, maxWidth, quality, callback) {
 }
 
 function deleteDiary(id) {
-  if (!confirm('Xóa bản ghi nhật ký này?')) return;
   const target = (appData.diaries || []).find(d => d.id === id);
+  if (target && !canEditDiaryItem(target)) {
+    showToast('Chỉ Admin hoặc người tạo mới có quyền xóa nhật ký này.');
+    return;
+  }
+  if (!confirm('Xóa bản ghi nhật ký này?')) return;
   if (target && Array.isArray(target.completedVolumes) && target.completedVolumes.length > 0) {
     applyDiaryVolumesDelta(target.completedVolumes, [], todayISO());
   }
@@ -1906,7 +1944,7 @@ function renderDocsView() {
       <div class="card" style="margin-top:16px;">
         <div class="card-header">
           <h4 class="card-title">I. Khối lượng thi công thực tế & Lũy kế so với Hợp đồng</h4>
-          <button class="btn btn-xs btn-primary no-print" onclick="openVolumeModal()">+ Thêm hạng mục HĐ</button>
+          ${canManageContractVolumes() ? '<button class="btn btn-xs btn-primary no-print" onclick="openVolumeModal()">+ Thêm hạng mục HĐ</button>' : '<span class="badge badge-neutral no-print">Chỉ Admin chỉnh sửa</span>'}
         </div>
         <!-- Desktop Table (co gọn vừa khít màn hình, đủ 7 cột) -->
         <div class="table-wrap report-vol-desktop">
@@ -1935,18 +1973,18 @@ function renderDocsView() {
                     <td style="padding:7px 6px;">
                       <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
                         <strong style="font-size:13px;">${escapeHtml(v.name)}</strong>
-                        <span class="no-print" style="display:inline-flex;gap:2px;">
+                        ${canManageContractVolumes() ? `<span class="no-print" style="display:inline-flex;gap:2px;">
                           <button type="button" style="border:none;background:none;cursor:pointer;font-size:11.5px;color:#64748b;padding:1px 2px;" onclick="openVolumeModal('${v.id}')" title="Sửa hạng mục">✏️</button>
                           <button type="button" style="border:none;background:none;cursor:pointer;font-size:11.5px;color:#dc2626;padding:1px 2px;" onclick="deleteVolumeItem('${v.id}')" title="Xóa hạng mục">🗑</button>
-                        </span>
+                        </span>` : ''}
                       </div>
                       <small style="color:#94a3b8;font-size:11px;">CN: ${formatDateVN(v.updatedDate)}</small>
                     </td>
                     <td style="padding:7px 5px;">${escapeHtml(v.unit)}</td>
                     <td style="padding:7px 6px;">
-                      <div class="no-print">
+                      ${canManageContractVolumes() ? `<div class="no-print">
                         <input class="input" type="number" step="any" min="0" id="volAdd_${v.id}" placeholder="+ SL" style="width:74px;padding:3px 6px;font-size:12px;" onchange="addInlineVolume('${v.id}', 'volAdd_${v.id}')" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" />
-                      </div>
+                      </div>` : ''}
                       <div style="font-size:11px;color:#64748b;margin-top:2px;">+${Number(v.recentQty || 0).toLocaleString('vi-VN')} ${escapeHtml(v.unit)}</div>
                     </td>
                     <td style="padding:7px 6px;text-align:right;white-space:nowrap;" title="Trong tuần: ${weekQty} / Lũy kế: ${v.cumulativeQty} / Tổng HĐ: ${v.contractQty}">
@@ -1985,8 +2023,8 @@ function renderDocsView() {
                 <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
                   <div style="display:flex;align-items:center;gap:5px;min-width:0;flex-wrap:wrap;">
                     <strong style="font-size:15px;color:#111827;line-height:1.35;"><span style="color:var(--primary);margin-right:4px;">${idx + 1}.</span>${escapeHtml(v.name)}</strong>
-                    <button type="button" class="no-print" style="border:none;background:none;cursor:pointer;font-size:14px;padding:0 3px;" onclick="openVolumeModal('${v.id}')" title="Sửa">✏️</button>
-                    <button type="button" class="no-print" style="border:none;background:none;cursor:pointer;font-size:14px;padding:0 3px;" onclick="deleteVolumeItem('${v.id}')" title="Xóa">🗑</button>
+                    ${canManageContractVolumes() ? `<button type="button" class="no-print" style="border:none;background:none;cursor:pointer;font-size:14px;padding:0 3px;" onclick="openVolumeModal('${v.id}')" title="Sửa">✏️</button>
+                    <button type="button" class="no-print" style="border:none;background:none;cursor:pointer;font-size:14px;padding:0 3px;" onclick="deleteVolumeItem('${v.id}')" title="Xóa">🗑</button>` : ''}
                   </div>
                   <div style="font-size:14.5px;font-weight:700;color:var(--primary);white-space:nowrap;" title="Trong tuần / Lũy kế / Tổng HĐ">
                     <span style="color:#d97706;">${weekQty.toLocaleString('vi-VN')}</span>/${Number(v.cumulativeQty || 0).toLocaleString('vi-VN')}/${Number(v.contractQty || 0).toLocaleString('vi-VN')} ${escapeHtml(v.unit)} <span style="color:#475569;">(${pctText})</span>
@@ -2002,7 +2040,7 @@ function renderDocsView() {
                   </div>
                   <div class="no-print" style="display:flex;align-items:center;gap:6px;">
                     <span style="font-size:13px;color:#64748b;">+${Number(v.recentQty || 0).toLocaleString('vi-VN')}</span>
-                    <input class="input" type="number" step="any" min="0" id="volAddMob_${v.id}" placeholder="+ SL" style="width:78px;padding:5px 8px;font-size:14px;" onchange="addInlineVolume('${v.id}', 'volAddMob_${v.id}')" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" />
+                    ${canManageContractVolumes() ? `<input class="input" type="number" step="any" min="0" id="volAddMob_${v.id}" placeholder="+ SL" style="width:78px;padding:5px 8px;font-size:14px;" onchange="addInlineVolume('${v.id}', 'volAddMob_${v.id}')" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" />` : ''}
                   </div>
                 </div>
               </div>
@@ -2055,8 +2093,8 @@ function renderDocsView() {
                         ${escapeHtml(r.content)}
                       </div>
                       <div style="display:flex;gap:4px;flex-shrink:0;" class="no-print">
-                        <button class="btn btn-xs btn-outline" style="padding:2px 7px;font-size:10.5px;" onclick="openGeneralRecModal('${r.id}')">Sửa</button>
-                        ${hasPermission('manage_docs') || (loggedInUser && loggedInUser.name === r.author) ? `<button class="btn btn-xs btn-danger-outline" style="padding:2px 6px;font-size:10.5px;" onclick="deleteGeneralRec('${r.id}')">Xóa</button>` : ''}
+                        ${canEditGeneralRecItem(r) ? `<button class="btn btn-xs btn-outline" style="padding:2px 7px;font-size:10.5px;" onclick="openGeneralRecModal('${r.id}')">Sửa</button>
+                        <button class="btn btn-xs btn-danger-outline" style="padding:2px 6px;font-size:10.5px;" onclick="deleteGeneralRec('${r.id}')">Xóa</button>` : ''}
                       </div>
                     </div>
                   `).join('')}
@@ -2122,8 +2160,8 @@ function renderDocsView() {
                   <div style="display:flex;flex-direction:column;align-items:flex-start;gap:4px;">
                     <span class="badge ${d.status === 'Đã hoàn thành' ? 'badge-success' : d.status === 'Chờ phản hồi' ? 'badge-warning' : 'badge-info'}">${escapeHtml(d.status)}</span>
                     <span class="no-print" style="display:inline-flex;gap:4px;align-items:center;">
-                      <button type="button" class="btn btn-xs btn-outline" style="padding:2px 6px;font-size:11px;" onclick="openDocModal('${d.id}')" title="Sửa công văn">✏️ Sửa</button>
-                      <button type="button" style="border:none;background:none;cursor:pointer;font-size:12px;color:#dc2626;padding:1px 3px;" onclick="deleteDoc('${d.id}')" title="Xóa công văn">🗑</button>
+                      ${canEditDocItem(d) ? `<button type="button" class="btn btn-xs btn-outline" style="padding:2px 6px;font-size:11px;" onclick="openDocModal('${d.id}')" title="Sửa công văn">✏️ Sửa</button>
+                      <button type="button" style="border:none;background:none;cursor:pointer;font-size:12px;color:#dc2626;padding:1px 3px;" onclick="deleteDoc('${d.id}')" title="Xóa công văn">🗑</button>` : ''}
                     </span>
                   </div>
                 </td>
@@ -2158,8 +2196,8 @@ function renderDocsView() {
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:6px;border-top:1px solid var(--border);">
               <span class="badge ${d.status === 'Đã hoàn thành' ? 'badge-success' : d.status === 'Chờ phản hồi' ? 'badge-warning' : 'badge-info'}" style="font-size:12px;">${escapeHtml(d.status)}</span>
               <div class="no-print" style="display:flex;align-items:center;gap:6px;">
-                <button type="button" class="btn btn-xs btn-outline" style="padding:4px 9px;font-size:12px;" onclick="openDocModal('${d.id}')">✏️ Sửa</button>
-                <button type="button" class="btn btn-xs btn-danger-outline" style="padding:4px 8px;font-size:12px;" onclick="deleteDoc('${d.id}')">🗑 Xóa</button>
+                ${canEditDocItem(d) ? `<button type="button" class="btn btn-xs btn-outline" style="padding:4px 9px;font-size:12px;" onclick="openDocModal('${d.id}')">✏️ Sửa</button>
+                <button type="button" class="btn btn-xs btn-danger-outline" style="padding:4px 8px;font-size:12px;" onclick="deleteDoc('${d.id}')">🗑 Xóa</button>` : ''}
               </div>
             </div>
           </div>
@@ -2171,6 +2209,10 @@ function renderDocsView() {
 
 function openGeneralRecModal(editId) {
   const existing = editId ? (appData.generalRecommendations || []).find(r => r.id === editId) : null;
+  if (existing && !canEditGeneralRecItem(existing)) {
+    showToast('Bạn chỉ được sửa kiến nghị của chính mình. Chỉ Admin mới được sửa mọi nội dung.');
+    return;
+  }
   const rDate = (existing && existing.date) || todayISO();
   const rTopic = (existing && existing.topic) || 'Chung';
 
@@ -2237,6 +2279,11 @@ function submitGeneralRecForm(e, editId) {
 }
 
 function deleteGeneralRec(id) {
+  const target = (appData.generalRecommendations || []).find(r => r.id === id);
+  if (target && !canEditGeneralRecItem(target)) {
+    showToast('Bạn không có quyền xóa kiến nghị này.');
+    return;
+  }
   if (!confirm('Xóa kiến nghị chung này?')) return;
   appData.generalRecommendations = (appData.generalRecommendations || []).filter(r => r.id !== id);
   saveAppData(appData);
@@ -2245,6 +2292,10 @@ function deleteGeneralRec(id) {
 }
 
 function addInlineVolume(volId, inputId) {
+  if (!canManageContractVolumes()) {
+    showToast('Chỉ Admin mới có quyền chỉnh sửa trực tiếp bảng khối lượng hợp đồng.');
+    return;
+  }
   const input = document.getElementById(inputId || `volAdd_${volId}`);
   const added = input ? Number(input.value) : 0;
   if (!added || added <= 0) return;
@@ -2262,6 +2313,10 @@ function addInlineVolume(volId, inputId) {
 }
 
 function deleteVolumeItem(volId) {
+  if (!canManageContractVolumes()) {
+    showToast('Chỉ Admin mới có quyền xóa hạng mục khối lượng hợp đồng.');
+    return;
+  }
   const item = (appData.contractVolumes || []).find(v => v.id === volId);
   if (!item) return;
   if (!confirm(`Xóa hạng mục "${item.name}" khỏi bảng khối lượng hợp đồng?`)) return;
@@ -2272,6 +2327,10 @@ function deleteVolumeItem(volId) {
 }
 
 function openVolumeModal(editId) {
+  if (!canManageContractVolumes()) {
+    showToast('Chỉ Admin mới có quyền thêm/sửa hạng mục khối lượng hợp đồng.');
+    return;
+  }
   const existing = editId ? (appData.contractVolumes || []).find(v => v.id === editId) : null;
   const existingVar = existing && existing.varianceDays !== undefined && existing.varianceDays !== '' ? Number(existing.varianceDays) : 0;
   const varType = existingVar < 0 ? 'delay' : existingVar > 0 ? 'ahead' : 'ontime';
@@ -2483,6 +2542,10 @@ function submitTexoAiForm(e) {
 
 function openDocModal(editId) {
   const existing = editId ? (appData.documents || []).find(d => d.id === editId) : null;
+  if (existing && !canEditDocItem(existing)) {
+    showToast('Bạn chỉ được sửa công văn / hồ sơ do chính mình tạo. Chỉ Admin và Thư ký mới có quyền sửa mọi công văn.');
+    return;
+  }
   const dDir = (existing && existing.direction) || 'Đi';
   const dDate = (existing && existing.date) || todayISO();
   const dPartner = (existing && existing.partner) || 'Nhà thầu Delta';
@@ -2580,6 +2643,7 @@ function submitDocForm(e, editId) {
         number: fd.get('number'),
         date: fd.get('date'),
         createdAt: new Date().toISOString(),
+        author: getCurrentRole().name,
         subject: fd.get('subject'),
         partner: fd.get('partner'),
         status: fd.get('status'),
@@ -2613,6 +2677,10 @@ function submitDocForm(e, editId) {
 function deleteDoc(id) {
   const target = (appData.documents || []).find(d => d.id === id);
   if (!target) return;
+  if (!canEditDocItem(target)) {
+    showToast('Bạn không có quyền xóa công văn / hồ sơ này.');
+    return;
+  }
   if (!confirm(`Xóa công văn "${target.number}"?`)) return;
   appData.documents = (appData.documents || []).filter(d => d.id !== id);
   saveAppData(appData);
