@@ -362,8 +362,10 @@ function switchView(viewName) {
     btn.classList.toggle('active', btn.dataset.view === currentView);
   });
   const meta = VIEW_META[currentView] || VIEW_META.dashboard;
-  document.getElementById('pageTitle').textContent = meta.title;
-  document.getElementById('pageSubtitle').textContent = meta.sub;
+  const titleEl = document.getElementById('pageTitle');
+  const subEl = document.getElementById('pageSubtitle');
+  if (titleEl) titleEl.textContent = meta.title;
+  if (subEl) subEl.textContent = meta.sub;
   toggleSidebar(false);
   window.scrollTo({ top: 0, behavior: 'instant' });
   const topbar = document.querySelector('.topbar');
