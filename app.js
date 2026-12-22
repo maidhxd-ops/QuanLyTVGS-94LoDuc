@@ -495,19 +495,19 @@ function renderDiaryView() {
         const recText = getDiaryRecommendationText(d);
         return `
           <div class="diary-card">
-            <div class="item-header">
+            <div class="item-header" style="margin-bottom:6px;">
               <div>
                 <span class="item-code">${escapeHtml(d.id)}</span>
                 <span class="item-title">Ngày ${formatDateVN(d.date)} — ${escapeHtml(d.discipline || 'Kết cấu')}</span>
               </div>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <span class="badge badge-info">${escapeHtml(d.contractor || 'Nhà thầu Delta')}</span>
-              </div>
             </div>
 
-            <div class="diary-location-bar">
-              <span><strong>🏗️ Hạng mục:</strong> ${escapeHtml(d.workItem || 'Cọc khoan nhồi và Tường vây')}</span>
-              <span><strong>👷 Kỹ sư trực:</strong> ${escapeHtml(d.author)}</span>
+            <div class="diary-location-bar" style="padding:6px 10px;gap:4px 8px;font-size:12.5px;margin-bottom:8px;align-items:center;">
+              <span style="font-weight:600;color:#144d3f;">${escapeHtml(d.contractor || 'Nhà thầu Delta')}</span>
+              <span style="color:#cbd5e1;">•</span>
+              <span>🏗️ ${escapeHtml(d.workItem || 'Cọc khoan nhồi và Tường vây')}</span>
+              <span style="color:#cbd5e1;">•</span>
+              <span>👷 ${escapeHtml(d.author)}</span>
             </div>
 
             ${d.summary ? `<div class="item-body"><strong>Nội dung giám sát thi công:</strong> ${escapeHtml(d.summary)}</div>` : ''}
