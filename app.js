@@ -9,6 +9,7 @@ let currentRoleKey = localStorage.getItem('tvgs_94loduc_role') || 'truong_doan';
 const viewFilters = {
   diarySearch: '',
   diaryDiscipline: 'all',
+  diaryPeriod: 'current_week',
   ncrStatus: 'all',
   ncrSeverity: 'all',
   qaTab: 'rfi',
@@ -197,13 +198,29 @@ function getTuesdayReportRange(refDate = new Date()) {
 function isItemInTuesday17hRange(item, fromDate, toDate) {
   const dateStr = item && item.date ? item.date : '';
   if (!dateStr || dateStr < fromDate || dateStr > toDate) return false;
-  if (item.createdAt) {
-    const dt = new Date(item.createdAt);
-    if (!isNaN(dt.getTime()) && toLocalISO(dt) === dateStr) {
-      if (dateStr === fromDate && dt.getHours() < 17) return false;
-      if (dateStr === toDate && dt.getHours() >= 17) return false;
+
+  // Dùng thời điểm tạo (hoặc cập nhật cuối cùng) để phân định chính xác mốc 17h00 ngày Thứ 3
+  const tsIso = (item && (item.createdAt || item.updatedAt)) || '';
+  let dt = null;
+  if (tsIso) {
+    const parsed = new Date(tsIso);
+    if (!isNaN(parsed.getTime()) && toLocalISO(parsed) === dateStr) {
+      dt = parsed;
     }
   }
+
+  // Ngày Thứ 3 đầu kỳ (bắt đầu từ 17h00): chỉ tính các mục tạo từ 17h00 trở đi
+  if (dateStr === fromDate) {
+    if (!dt) return false; // Mục cũ không có giờ được xem là nhập ban ngày -> thuộc kỳ tuần trước
+    return dt.getHours() >= 17;
+  }
+
+  // Ngày Thứ 3 cuối kỳ (kết thúc lúc 17h00): chỉ tính các mục tạo trước 17h00
+  if (dateStr === toDate) {
+    if (!dt) return true; // Mục cũ không có giờ thuộc kỳ đang kết thúc
+    return dt.getHours() < 17;
+  }
+
   return true;
 }
 
@@ -586,7 +603,18 @@ function getDiaryRecommendationText(d) {
 }
 
 function renderDiaryView() {
+  const curRange = getTuesdayReportRange();
+  const prevStart = new Date(curRange.from + 'T12:00:00');
+  prevStart.setDate(prevStart.getDate() - 7);
+  const prevRange = { from: toLocalISO(prevStart), to: curRange.from };
+  const activePeriod = viewFilters.diaryPeriod || 'current_week';
+
   const filtered = appData.diaries.filter(d => {
+    const matchPeriod = activePeriod === 'all'
+      ? true
+      : activePeriod === 'prev_week'
+        ? isItemInTuesday17hRange(d, prevRange.from, prevRange.to)
+        : isItemInTuesday17hRange(d, curRange.from, curRange.to);
     const matchDisc = viewFilters.diaryDiscipline === 'all' || d.discipline === viewFilters.diaryDiscipline;
     const q = viewFilters.diarySearch.toLowerCase();
     const matchText = !q
@@ -595,13 +623,25 @@ function renderDiaryView() {
       || (d.location || '').toLowerCase().includes(q)
       || (d.contractor || '').toLowerCase().includes(q)
       || (d.author || '').toLowerCase().includes(q);
-    return matchDisc && matchText;
+    return matchPeriod && matchDisc && matchText;
   });
+
+  const periodRangeLabel = activePeriod === 'prev_week'
+    ? `17h ${formatDateVN(prevRange.from)} → 17h ${formatDateVN(prevRange.to)}`
+    : activePeriod === 'current_week'
+      ? `17h ${formatDateVN(curRange.from)} → 17h ${formatDateVN(curRange.to)}`
+      : 'Toàn bộ dự án';
 
   return `
     <div class="toolbar">
       <div class="filter-group">
-        <input class="input" type="text" placeholder="Tìm hạng mục, vị trí, nhà thầu, kỹ sư..." value="${escapeHtml(viewFilters.diarySearch)}" oninput="viewFilters.diarySearch=this.value;renderCurrentView()" />
+        <div class="tab-pills">
+          <button class="tab-pill ${activePeriod === 'current_week' ? 'active' : ''}" onclick="viewFilters.diaryPeriod='current_week';renderCurrentView()">Tuần này</button>
+          <button class="tab-pill ${activePeriod === 'prev_week' ? 'active' : ''}" onclick="viewFilters.diaryPeriod='prev_week';renderCurrentView()">Tuần trước</button>
+          <button class="tab-pill ${activePeriod === 'all' ? 'active' : ''}" onclick="viewFilters.diaryPeriod='all';renderCurrentView()">Tất cả</button>
+        </div>
+        <span class="badge badge-info" style="font-size:11.5px;">${periodRangeLabel}</span>
+        <input class="input" type="text" placeholder="Tìm hạng mục, nhà thầu, kỹ sư..." value="${escapeHtml(viewFilters.diarySearch)}" oninput="viewFilters.diarySearch=this.value;renderCurrentView()" />
         <select class="select" onchange="viewFilters.diaryDiscipline=this.value;renderCurrentView()">
           <option value="all" ${viewFilters.diaryDiscipline === 'all' ? 'selected' : ''}>Tất cả bộ môn</option>
           <option value="Kết cấu" ${viewFilters.diaryDiscipline === 'Kết cấu' ? 'selected' : ''}>Kết cấu</option>
