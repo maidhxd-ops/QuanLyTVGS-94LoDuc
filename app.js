@@ -1802,6 +1802,15 @@ function submitStaffForm(e, editId) {
 // ==========================================
 // 6. CÔNG VĂN & BÁO CÁO
 // ==========================================
+function formatTimePrefixVN(isoStr) {
+  if (!isoStr) return '';
+  const dt = new Date(isoStr);
+  if (isNaN(dt.getTime())) return '';
+  const hh = String(dt.getHours()).padStart(2, '0');
+  const mm = String(dt.getMinutes()).padStart(2, '0');
+  return `${hh}:${mm} `;
+}
+
 function renderDocsView() {
   const defaultRange = getTuesdayReportRange();
   const reportFromDate = viewFilters.reportFromDate || defaultRange.from;
@@ -1823,7 +1832,7 @@ function renderDocsView() {
         ? `[Nhân công: ${d.workers || 0}${d.workersRequired ? '/' + d.workersRequired : ''}] `
         : '';
       const combined = (workerTag + recText).trim();
-      return combined ? { date: d.date, author: d.author, text: combined } : null;
+      return combined ? { date: d.date, timeIso: d.updatedAt || d.createdAt || '', author: d.author, text: combined } : null;
     })
     .filter(Boolean);
   const generalRecs = (appData.generalRecommendations || []).filter(r => isItemInTuesday17hRange(r, reportFromDate, reportToDate));
@@ -1979,7 +1988,7 @@ function renderDocsView() {
               : `<div style="display:flex;flex-direction:column;gap:8px;">
                   ${diaryRecItems.map(it => `
                     <div style="background:#ffffff;border:1px solid var(--border);border-radius:8px;padding:8px 11px;font-size:12.5px;line-height:1.45;color:#0f172a;white-space:pre-line;">
-                      <span style="font-weight:700;color:#144d3f;">${formatDateVN(it.date)}</span>
+                      <span style="font-weight:700;color:#144d3f;">${formatTimePrefixVN(it.timeIso)}${formatDateVN(it.date)}</span>
                       <span style="color:#64748b;"> (${escapeHtml(it.author)})</span>: ${escapeHtml(it.text)}
                     </div>
                   `).join('')}
@@ -1999,7 +2008,7 @@ function renderDocsView() {
                   ${generalRecs.map(r => `
                     <div style="background:#ffffff;border:1px solid #fde68a;border-radius:8px;padding:8px 11px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
                       <div style="font-size:12.5px;line-height:1.45;color:#0f172a;">
-                        <span style="font-weight:700;color:#92400e;">${formatDateVN(r.date)}</span>
+                        <span style="font-weight:700;color:#92400e;">${formatTimePrefixVN(r.updatedAt || r.createdAt)}${formatDateVN(r.date)}</span>
                         <span style="color:#64748b;"> (${escapeHtml(r.author)})</span>:
                         ${escapeHtml(r.content)}
                       </div>
@@ -2160,6 +2169,7 @@ function submitGeneralRecForm(e, editId) {
   const existing = editId ? appData.generalRecommendations.find(r => r.id === editId) : null;
   if (existing) {
     existing.date = fd.get('date') || todayISO();
+    existing.updatedAt = new Date().toISOString();
     existing.topic = fd.get('topic') || 'Chung';
     existing.content = (fd.get('content') || '').trim();
     saveAppData(appData);
@@ -2167,10 +2177,12 @@ function submitGeneralRecForm(e, editId) {
     showToast('Đã cập nhật kiến nghị chung.');
     renderCurrentView();
   } else {
+    const nowIso = new Date().toISOString();
     appData.generalRecommendations.unshift({
       id: `KNC-${Date.now().toString().slice(-6)}`,
       date: fd.get('date') || todayISO(),
-      createdAt: new Date().toISOString(),
+      createdAt: nowIso,
+      updatedAt: nowIso,
       topic: fd.get('topic') || 'Chung',
       content: (fd.get('content') || '').trim(),
       author: getCurrentRole().name
