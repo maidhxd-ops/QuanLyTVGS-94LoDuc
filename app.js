@@ -1960,22 +1960,22 @@ function renderDocsView() {
       </div>
     </div>
 
-    <!-- PHẦN III: CÔNG VĂN ĐI / ĐẾN & TÍCH HỢP AI TEXO E -->
+    <!-- PHẦN III: CÔNG VĂN ĐI / ĐẾN & NHẬN HỒ SƠ -->
     <div class="toolbar no-print">
       <div class="tab-pills">
-        <button class="tab-pill ${viewFilters.docsDirection === 'all' ? 'active' : ''}" onclick="viewFilters.docsDirection='all';renderCurrentView()">Tất cả công văn</button>
+        <button class="tab-pill ${viewFilters.docsDirection === 'all' ? 'active' : ''}" onclick="viewFilters.docsDirection='all';renderCurrentView()">Tất cả</button>
         <button class="tab-pill ${viewFilters.docsDirection === 'Đi' ? 'active' : ''}" onclick="viewFilters.docsDirection='Đi';renderCurrentView()">Công văn Đi</button>
         <button class="tab-pill ${viewFilters.docsDirection === 'Đến' ? 'active' : ''}" onclick="viewFilters.docsDirection='Đến';renderCurrentView()">Công văn Đến</button>
+        <button class="tab-pill ${viewFilters.docsDirection === 'Nhận hồ sơ' ? 'active' : ''}" onclick="viewFilters.docsDirection='Nhận hồ sơ';renderCurrentView()">Nhận hồ sơ</button>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="btn btn-accent" onclick="openTexoAiModal()">✨ Tổng hợp AI (Texo E)</button>
-        <button class="btn btn-primary" onclick="openDocModal()">+ Nhập / Upload công văn</button>
+        <button class="btn btn-primary" onclick="openDocModal()">+ Nhập / Upload công văn & hồ sơ</button>
       </div>
     </div>
 
     <div class="card">
       <div class="card-header">
-        <h4 class="card-title">III. Danh mục Công văn TVGS (${formatDateVN(reportFromDate)} → ${formatDateVN(reportToDate)})</h4>
+        <h4 class="card-title">III. Danh mục Công văn & Nhận hồ sơ TVGS (${formatDateVN(reportFromDate)} → ${formatDateVN(reportToDate)})</h4>
       </div>
       <!-- Desktop Table -->
       <div class="table-wrap report-vol-desktop">
@@ -1992,9 +1992,9 @@ function renderDocsView() {
             </tr>
           </thead>
           <tbody>
-            ${filteredDocs.length === 0 ? '<tr><td colspan="7" class="empty-state">Chưa có công văn nào trong kỳ báo cáo này.</td></tr>' : filteredDocs.map(d => `
+            ${filteredDocs.length === 0 ? '<tr><td colspan="7" class="empty-state">Chưa có công văn hoặc hồ sơ nào trong kỳ báo cáo này.</td></tr>' : filteredDocs.map(d => `
               <tr>
-                <td><span class="badge ${d.direction === 'Đi' ? 'badge-info' : 'badge-neutral'}">CV ${escapeHtml(d.direction)}</span></td>
+                <td><span class="badge ${d.direction === 'Đi' ? 'badge-info' : d.direction === 'Nhận hồ sơ' ? 'badge-success' : 'badge-neutral'}">${d.direction === 'Nhận hồ sơ' ? 'Nhận hồ sơ' : 'CV ' + escapeHtml(d.direction)}</span></td>
                 <td><strong>${escapeHtml(d.number)}</strong></td>
                 <td>${formatDateVN(d.date)}</td>
                 <td>${escapeHtml(d.subject)}</td>
@@ -2028,7 +2028,7 @@ function renderDocsView() {
           <div class="vol-mobile-card">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;">
               <div style="display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap;">
-                <span class="badge ${d.direction === 'Đi' ? 'badge-info' : 'badge-neutral'}" style="font-size:11.5px;">CV ${escapeHtml(d.direction)}</span>
+                <span class="badge ${d.direction === 'Đi' ? 'badge-info' : d.direction === 'Nhận hồ sơ' ? 'badge-success' : 'badge-neutral'}" style="font-size:11.5px;">${d.direction === 'Nhận hồ sơ' ? 'Nhận hồ sơ' : 'CV ' + escapeHtml(d.direction)}</span>
                 <strong style="font-size:14.5px;color:#111827;">${escapeHtml(d.number)}</strong>
               </div>
               <span style="font-size:12.5px;color:#64748b;white-space:nowrap;">${formatDateVN(d.date)}</span>
@@ -2370,7 +2370,7 @@ function openDocModal(editId) {
   const dPartner = (existing && existing.partner) || 'Nhà thầu Delta';
   const dStatus = (existing && existing.status) || 'Đang theo dõi';
 
-  openModal(existing ? `Sửa công văn — ${existing.number}` : 'Nhập / Upload công văn đi - đến', `
+  openModal(existing ? `Sửa công văn / hồ sơ — ${existing.number}` : 'Nhập / Upload công văn & nhận hồ sơ', `
     <form onsubmit="submitDocForm(event, '${existing ? existing.id : ''}')">
       <div class="form-grid">
         <div class="form-group">
@@ -2378,6 +2378,7 @@ function openDocModal(editId) {
           <select class="select" name="direction">
             <option value="Đi" ${dDir === 'Đi' ? 'selected' : ''}>Công văn Đi</option>
             <option value="Đến" ${dDir === 'Đến' ? 'selected' : ''}>Công văn Đến</option>
+            <option value="Nhận hồ sơ" ${dDir === 'Nhận hồ sơ' ? 'selected' : ''}>Nhận hồ sơ</option>
           </select>
         </div>
         <div class="form-group">
