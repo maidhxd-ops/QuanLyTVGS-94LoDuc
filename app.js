@@ -251,6 +251,16 @@ function resetReportToCurrentTuesdayWeek() {
   renderCurrentView();
 }
 
+function showReportPrevTuesdayWeek() {
+  viewFilters.reportAllWeeks = false;
+  const def = getTuesdayReportRange();
+  const prevStart = new Date(def.from + 'T12:00:00');
+  prevStart.setDate(prevStart.getDate() - 7);
+  viewFilters.reportFromDate = toLocalISO(prevStart);
+  viewFilters.reportToDate = def.from;
+  renderCurrentView();
+}
+
 function showReportAllWeeks() {
   viewFilters.reportAllWeeks = true;
   renderCurrentView();
@@ -2017,10 +2027,12 @@ function renderDocsView() {
             <span style="font-size:12px;color:#64748b;font-weight:600;">→</span>
             <input class="input" type="date" value="${reportToDate}" onchange="viewFilters.reportAllWeeks=false;viewFilters.reportToDate=this.value;renderCurrentView()" />
           </div>
-          <div class="report-btn-row">
-            <button class="btn btn-xs btn-outline" onclick="shiftReportWeek(-7)">◀ Tuần trước</button>
-            <button class="btn btn-xs btn-outline" style="${!isAllWeeks && reportFromDate === defaultRange.from ? 'color:var(--primary);border-color:#a7d7c5;background:#edf5f2;' : ''}" onclick="resetReportToCurrentTuesdayWeek()">Tuần này</button>
-            <button class="btn btn-xs btn-outline" style="${isAllWeeks ? 'color:var(--primary);border-color:#a7d7c5;background:#edf5f2;' : ''}" onclick="showReportAllWeeks()">Tất cả các tuần</button>
+          <div class="report-btn-row" style="gap:6px;">
+            <div class="tab-pills">
+              <button class="tab-pill ${!isAllWeeks && reportFromDate === defaultRange.from ? 'active' : ''}" onclick="resetReportToCurrentTuesdayWeek()">Tuần này</button>
+              <button class="tab-pill ${!isAllWeeks && reportToDate === defaultRange.from ? 'active' : ''}" onclick="showReportPrevTuesdayWeek()">Tuần trước</button>
+              <button class="tab-pill ${isAllWeeks ? 'active' : ''}" onclick="showReportAllWeeks()">Tất cả</button>
+            </div>
             <button class="btn btn-xs btn-outline" onclick="exportSummaryCSV()">⬇ Excel</button>
             <button class="btn btn-xs btn-primary" onclick="window.print()">🖨 In / PDF</button>
           </div>
