@@ -37,7 +37,9 @@ const DEFAULT_DATA = {
     code: 'TVGS-94LD',
     location: '94 Lò Đúc, Hai Bà Trưng, Hà Nội',
     progress: 0,
-    phase: 'Đang cập nhật theo dữ liệu thực tế'
+    phase: 'Đang cập nhật theo dữ liệu thực tế',
+    driveScriptUrl: 'https://script.google.com/macros/s/AKfycby7OsQwCdgzv3YUMx37pnv7G_rQAEIk6tHx6IETfnGdPQtrQ_rzzULRO7iioqAD4_b9mQ/exec',
+    driveFolderUrl: 'https://drive.google.com/drive/folders/13F-_LlVGjff6c8dXucpeMIJijeKKEIsv'
   },
   diaries: [],
   ncrs: [],
