@@ -1596,7 +1596,8 @@ function renderStaffView() {
           </thead>
           <tbody>
             ${appData.staff.map(s => {
-              const isSelfAdmin = s.accountRole === 'Admin' || s.username === 'admin.mai';
+              const isMainAdmin = (s.username || '').toLowerCase() === 'admin.mai';
+              const isRoleAdmin = s.accountRole === 'Admin' || isMainAdmin;
               const status = s.accountStatus || 'Đang hoạt động';
               return `
                 <tr>
@@ -1611,7 +1612,7 @@ function renderStaffView() {
                     </div>
                   </td>
                   <td>
-                    <span class="badge ${isSelfAdmin ? 'badge-warning' : s.accountRole === 'Thư ký' ? 'badge-info' : 'badge-neutral'}">${escapeHtml(s.accountRole || 'TVGS viên')}</span>
+                    <span class="badge ${isRoleAdmin ? 'badge-warning' : s.accountRole === 'Thư ký' ? 'badge-info' : 'badge-neutral'}">${escapeHtml(s.accountRole || 'TVGS viên')}</span>
                   </td>
                   <td>
                     <select class="select" style="padding:5px 8px;font-size:12.5px;" ${canAttend ? '' : 'disabled'} onchange="updateAttendance('${s.id}', this.value)">
@@ -1623,9 +1624,13 @@ function renderStaffView() {
                   </td>
                   ${isAdmin ? `
                     <td>
-                      ${isSelfAdmin
-                        ? '<span style="font-size:12px;color:#b45309;font-weight:600;">Quản trị viên chính</span>'
+                      ${isMainAdmin
+                        ? `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                             <span style="font-size:12px;color:#b45309;font-weight:600;">Quản trị viên chính</span>
+                             <button class="btn btn-xs btn-outline" onclick="openStaffModal('${s.id}')">✏️ Sửa</button>
+                           </div>`
                         : `<div style="display:flex;gap:6px;flex-wrap:wrap;">
+                            <button class="btn btn-xs btn-outline" onclick="openStaffModal('${s.id}')">✏️ Sửa</button>
                             <button class="btn btn-xs btn-outline" onclick="toggleUserStatus('${s.id}')">${status === 'Đang hoạt động' ? 'Khóa' : 'Mở khóa'}</button>
                             <button class="btn btn-xs btn-danger-outline" onclick="deleteStaffUser('${s.id}')">Xóa</button>
                           </div>`
@@ -1693,48 +1698,71 @@ function syncUsernameFromFullName(val) {
   }
 }
 
-function openStaffModal() {
+function openStaffModal(editId) {
   if (!hasPermission('manage_users')) {
-    showToast('Chỉ Admin (KS. Nguyễn Văn Mai) mới có quyền tạo User thành viên.');
+    showToast('Chỉ Admin (KS. Nguyễn Văn Mai) mới có quyền tạo/sửa User thành viên.');
     return;
   }
-  openModal('Tạo tài khoản (User) thành viên Đoàn TVGS', `
-    <form onsubmit="submitStaffForm(event)">
+  const existing = editId ? (appData.staff || []).find(s => s.id === editId) : null;
+  const isMainAdmin = existing && (existing.username || '').toLowerCase() === 'admin.mai';
+  const curRole = (existing && existing.accountRole) || 'TVGS viên';
+
+  openModal(existing ? `Sửa tài khoản — ${existing.name}` : 'Tạo tài khoản (User) thành viên Đoàn TVGS', `
+    <form onsubmit="submitStaffForm(event, '${existing ? existing.id : ''}')">
       <div class="form-grid">
         <div class="form-group full">
           <label class="form-label">Họ và tên đầy đủ</label>
-          <input class="input" type="text" name="name" placeholder="VD: Nguyễn Minh Quang" oninput="syncUsernameFromFullName(this.value)" required />
+          <input class="input" type="text" name="name" value="${escapeHtml(existing ? existing.name : '')}" placeholder="VD: Nguyễn Minh Quang" ${existing ? '' : 'oninput="syncUsernameFromFullName(this.value)"'} required />
         </div>
         <div class="form-group">
-          <label class="form-label">Tên đăng nhập (tự chuyển chữ thường)</label>
-          <input class="input" type="text" id="newUserUsernameInput" name="username" placeholder="nguyenminhquang" oninput="this.value=this.value.toLowerCase().replace(/\\s+/g,'')" required />
+          <label class="form-label">Tên đăng nhập (chữ thường)</label>
+          <input class="input" type="text" id="newUserUsernameInput" name="username" value="${escapeHtml(existing ? (existing.username || '') : '')}" placeholder="nguyenminhquang" oninput="this.value=this.value.toLowerCase().replace(/\\s+/g,'')" ${isMainAdmin ? 'readonly' : ''} required />
         </div>
         <div class="form-group">
-          <label class="form-label">Mật khẩu khởi tạo</label>
-          <input class="input" type="text" name="password" value="Tvgs@2026" required />
+          <label class="form-label">Mật khẩu</label>
+          <input class="input" type="text" name="password" value="${escapeHtml(existing ? (existing.password || 'Tvgs@2026') : 'Tvgs@2026')}" required />
         </div>
         <div class="form-group full">
           <label class="form-label">Quyền tài khoản</label>
-          <select class="select" name="accountRole">
-            <option value="TVGS viên">TVGS viên (Nhập nhật ký hiện trường)</option>
-            <option value="Thư ký">Thư ký công trường (Công văn & Báo cáo)</option>
-            <option value="Admin">Phó trưởng đoàn / Đồng Admin</option>
+          <select class="select" name="accountRole" ${isMainAdmin ? 'disabled' : ''}>
+            <option value="TVGS viên" ${curRole === 'TVGS viên' ? 'selected' : ''}>TVGS viên (Nhập nhật ký hiện trường)</option>
+            <option value="Thư ký" ${curRole === 'Thư ký' ? 'selected' : ''}>Thư ký công trường (Công văn & Báo cáo)</option>
+            <option value="Admin" ${curRole === 'Admin' ? 'selected' : ''}>Phó trưởng đoàn / Đồng Admin</option>
           </select>
         </div>
       </div>
       <div class="form-actions">
         <button type="button" class="btn btn-outline" onclick="closeModal()">Hủy</button>
-        <button type="submit" class="btn btn-accent">Tạo User ngay</button>
+        <button type="submit" class="btn btn-accent">${existing ? 'Lưu thay đổi' : 'Tạo User ngay'}</button>
       </div>
     </form>
   `);
 }
 
-function submitStaffForm(e) {
+function submitStaffForm(e, editId) {
   e.preventDefault();
   const fd = new FormData(e.target);
   const fullName = (fd.get('name') || '').trim();
   const rawUser = (fd.get('username') || '').trim() || slugifyUsername(fullName);
+  const existing = editId ? (appData.staff || []).find(s => s.id === editId) : null;
+
+  if (existing) {
+    const isMainAdmin = (existing.username || '').toLowerCase() === 'admin.mai';
+    existing.name = fullName;
+    if (!isMainAdmin) {
+      existing.username = rawUser.toLowerCase().replace(/\s+/g, '');
+      const newRole = fd.get('accountRole') || existing.accountRole;
+      existing.accountRole = newRole;
+      existing.role = newRole;
+    }
+    existing.password = (fd.get('password') || 'Tvgs@2026').trim();
+    saveAppData(appData);
+    closeModal();
+    showToast(`Đã cập nhật tài khoản "${existing.username}" (${existing.name})!`);
+    renderCurrentView();
+    return;
+  }
+
   const newStaff = {
     id: `NS-${String(appData.staff.length + 1).padStart(2, '0')}`,
     name: fullName,
