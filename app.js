@@ -305,6 +305,38 @@ function renderCurrentView() {
 // ==========================================
 // 1. DASHBOARD
 // ==========================================
+function getVolumeWeeklyQty(v, fromDate, toDate) {
+  if (!v) return 0;
+  const range = (!fromDate || !toDate) ? getTuesdayReportRange() : { from: fromDate, to: toDate };
+  const f = range.from;
+  const t = range.to;
+  const normV = normalizeVolName(v.name);
+  let total = 0;
+
+  // 1. Cộng từ Nhật ký giám sát trong kỳ báo cáo (17h T3 -> 17h T3)
+  (appData.diaries || []).forEach(d => {
+    if (!isItemInTuesday17hRange(d, f, t)) return;
+    if (!Array.isArray(d.completedVolumes)) return;
+    d.completedVolumes.forEach(cv => {
+      if (!cv) return;
+      const matchId = cv.volumeId && v.id && cv.volumeId === v.id;
+      const matchName = cv.name && normalizeVolName(cv.name) === normV;
+      if (matchId || matchName) {
+        total += Number(cv.qty || 0);
+      }
+    });
+  });
+
+  // 2. Cộng từ các lần nhập trực tiếp (+ SL) trong bảng Báo cáo thuộc kỳ này
+  (v.inlineLogs || []).forEach(log => {
+    if (isItemInTuesday17hRange(log, f, t)) {
+      total += Number(log.qty || 0);
+    }
+  });
+
+  return Number(total.toFixed(2));
+}
+
 function getVolumeScheduleMeta(v) {
   const schedules = appData.contractorSchedules || [];
   let matched = null;
@@ -403,17 +435,18 @@ function renderDashboard() {
           ${reportVolumes.length > 0 ? `
             <div style="margin-top:13px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.16);border-radius:10px;padding:8px 12px;display:flex;flex-direction:column;gap:6px;">
               ${reportVolumes.map((v, idx) => {
+                const weekQty = getVolumeWeeklyQty(v);
                 const cum = Number(v.cumulativeQty || 0);
                 const total = Number(v.contractQty || 0);
                 const pctText = total > 0 ? `${Math.min(100, (cum / total) * 100).toFixed(1)}%` : '';
                 const meta = getVolumeScheduleMeta(v);
                 const varBadge = renderVolumeVarianceBadge(meta.varianceDays, true);
                 return `
-                  <div onclick="switchView('docs')" title="Bấm để xem chi tiết trong Báo cáo" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.08);">
+                  <div onclick="switchView('docs')" title="Tuần / Lũy kế / Tổng HĐ — Bấm để xem chi tiết trong Báo cáo" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.08);">
                     <strong style="color:#ffffff;"><span style="color:#a7d7c5;margin-right:4px;">${idx + 1}.</span>${escapeHtml(v.name)}</strong>
                     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                       <span style="color:#d1e7df;font-weight:600;">
-                        ${cum.toLocaleString('vi-VN')}${total > 0 ? ' / ' + total.toLocaleString('vi-VN') : ''} ${escapeHtml(v.unit || '')}${pctText ? ` (${pctText})` : ''}
+                        <span style="color:#fde68a;" title="Trong tuần">${weekQty.toLocaleString('vi-VN')}</span>/${cum.toLocaleString('vi-VN')}${total > 0 ? '/' + total.toLocaleString('vi-VN') : ''} ${escapeHtml(v.unit || '')}${pctText ? ` (${pctText})` : ''}
                       </span>
                       ${meta.completionDate ? `<span style="font-size:11.5px;color:#a7d7c5;white-space:nowrap;">• HT: ${formatDateVN(meta.completionDate)}</span>` : ''}
                       ${varBadge}
@@ -1876,7 +1909,7 @@ function renderDocsView() {
                 <th style="padding:7px 6px;">Hạng mục</th>
                 <th style="padding:7px 5px;width:48px;">ĐVT</th>
                 <th style="padding:7px 6px;width:96px;">Mới nhất</th>
-                <th style="padding:7px 6px;width:96px;text-align:right;">Lũy kế / HĐ</th>
+                <th style="padding:7px 6px;width:120px;text-align:right;" title="Trong tuần / Lũy kế / Tổng Hợp đồng">Tuần / LK / HĐ</th>
                 <th style="padding:7px 6px;width:118px;">Tỷ lệ HT</th>
                 <th style="padding:7px 6px;width:88px;text-align:center;">Ngày HT</th>
                 <th style="padding:7px 6px;width:98px;text-align:center;">Nhanh / Chậm</th>
@@ -1884,6 +1917,7 @@ function renderDocsView() {
             </thead>
             <tbody>
               ${volumes.length === 0 ? '<tr><td colspan="8" class="empty-state">Chưa có hạng mục khối lượng hợp đồng.</td></tr>' : volumes.map((v, idx) => {
+                const weekQty = getVolumeWeeklyQty(v, reportFromDate, reportToDate);
                 const pct = v.contractQty > 0 ? Math.min(100, (v.cumulativeQty / v.contractQty) * 100) : 0;
                 const pctText = pct.toFixed(1) + '%';
                 const meta = getVolumeScheduleMeta(v);
@@ -1907,9 +1941,8 @@ function renderDocsView() {
                       </div>
                       <div style="font-size:11px;color:#64748b;margin-top:2px;">+${Number(v.recentQty || 0).toLocaleString('vi-VN')} ${escapeHtml(v.unit)}</div>
                     </td>
-                    <td style="padding:7px 6px;text-align:right;white-space:nowrap;">
-                      <strong style="color:var(--primary);font-size:13.5px;">${Number(v.cumulativeQty || 0).toLocaleString('vi-VN')}</strong>
-                      <span style="color:#64748b;font-size:12px;"> / ${Number(v.contractQty || 0).toLocaleString('vi-VN')}</span>
+                    <td style="padding:7px 6px;text-align:right;white-space:nowrap;" title="Trong tuần: ${weekQty} / Lũy kế: ${v.cumulativeQty} / Tổng HĐ: ${v.contractQty}">
+                      <strong style="color:#d97706;font-size:13px;">${weekQty.toLocaleString('vi-VN')}</strong><span style="color:#94a3b8;">/</span><strong style="color:var(--primary);font-size:13.5px;">${Number(v.cumulativeQty || 0).toLocaleString('vi-VN')}</strong><span style="color:#64748b;font-size:12px;">/${Number(v.contractQty || 0).toLocaleString('vi-VN')}</span>
                     </td>
                     <td style="padding:7px 6px;">
                       <div style="display:flex;align-items:center;gap:5px;">
@@ -1935,6 +1968,7 @@ function renderDocsView() {
         <!-- Mobile Compact Cards (100% vừa màn hình điện thoại, đủ Ngày HT & Nhanh/Chậm) -->
         <div class="report-vol-mobile">
           ${volumes.length === 0 ? '<div class="empty-state" style="padding:18px 8px;font-size:12.5px;">Chưa có hạng mục khối lượng hợp đồng.</div>' : volumes.map((v, idx) => {
+            const weekQty = getVolumeWeeklyQty(v, reportFromDate, reportToDate);
             const pct = v.contractQty > 0 ? Math.min(100, (v.cumulativeQty / v.contractQty) * 100) : 0;
             const pctText = pct.toFixed(1) + '%';
             const meta = getVolumeScheduleMeta(v);
@@ -1946,8 +1980,8 @@ function renderDocsView() {
                     <button type="button" class="no-print" style="border:none;background:none;cursor:pointer;font-size:14px;padding:0 3px;" onclick="openVolumeModal('${v.id}')" title="Sửa">✏️</button>
                     <button type="button" class="no-print" style="border:none;background:none;cursor:pointer;font-size:14px;padding:0 3px;" onclick="deleteVolumeItem('${v.id}')" title="Xóa">🗑</button>
                   </div>
-                  <div style="font-size:14.5px;font-weight:700;color:var(--primary);white-space:nowrap;">
-                    ${Number(v.cumulativeQty || 0).toLocaleString('vi-VN')}/${Number(v.contractQty || 0).toLocaleString('vi-VN')} ${escapeHtml(v.unit)} <span style="color:#475569;">(${pctText})</span>
+                  <div style="font-size:14.5px;font-weight:700;color:var(--primary);white-space:nowrap;" title="Trong tuần / Lũy kế / Tổng HĐ">
+                    <span style="color:#d97706;">${weekQty.toLocaleString('vi-VN')}</span>/${Number(v.cumulativeQty || 0).toLocaleString('vi-VN')}/${Number(v.contractQty || 0).toLocaleString('vi-VN')} ${escapeHtml(v.unit)} <span style="color:#475569;">(${pctText})</span>
                   </div>
                 </div>
                 <div class="progress-track" style="height:7px;margin:8px 0;">
@@ -2212,6 +2246,8 @@ function addInlineVolume(volId, inputId) {
   item.recentQty = added;
   item.cumulativeQty = Number(((Number(item.cumulativeQty) || 0) + added).toFixed(2));
   item.updatedDate = todayISO();
+  if (!Array.isArray(item.inlineLogs)) item.inlineLogs = [];
+  item.inlineLogs.push({ date: todayISO(), createdAt: new Date().toISOString(), qty: added });
   saveAppData(appData);
   showToast(`Đã tự động cộng +${added} ${item.unit} vào lũy kế "${item.name}" (Tổng: ${item.cumulativeQty}).`);
   renderCurrentView();
@@ -2588,12 +2624,13 @@ function exportSummaryCSV() {
     ['BÁO CÁO TUẦN TVGS - DỰ ÁN 94 LÒ ĐÚC', `Kỳ báo cáo: 17h ${formatDateVN(reportFromDate)} đến 17h ${formatDateVN(reportToDate)}`],
     [],
     ['I. KHỐI LƯỢNG THI CÔNG LŨY KẾ SO VỚI HỢP ĐỒNG'],
-    ['STT', 'Hạng mục thi công', 'ĐVT', 'Thực hiện mới nhất', 'Lũy kế thực hiện', 'Tổng theo Hợp đồng', 'Tỷ lệ hoàn thành (%)', 'Ngày hoàn thành', 'Nhanh/Chậm (ngày)'],
+    ['STT', 'Hạng mục thi công', 'ĐVT', 'Trong tuần', 'Lũy kế thực hiện', 'Tổng theo Hợp đồng', 'Tỷ lệ hoàn thành (%)', 'Ngày hoàn thành', 'Nhanh/Chậm (ngày)'],
     ...volumes.map((v, idx) => {
+      const weekQty = getVolumeWeeklyQty(v, reportFromDate, reportToDate);
       const pct = v.contractQty > 0 ? ((v.cumulativeQty / v.contractQty) * 100).toFixed(1) + '%' : '0%';
       const meta = getVolumeScheduleMeta(v);
       const varLabel = meta.varianceDays < 0 ? `Chậm ${Math.abs(meta.varianceDays)} ngày` : meta.varianceDays > 0 ? `Nhanh ${meta.varianceDays} ngày` : 'Đúng hạn';
-      return [idx + 1, v.name, v.unit, v.recentQty, v.cumulativeQty, v.contractQty, pct, meta.completionDate ? formatDateVN(meta.completionDate) : '', varLabel];
+      return [idx + 1, v.name, v.unit, weekQty, v.cumulativeQty, v.contractQty, pct, meta.completionDate ? formatDateVN(meta.completionDate) : '', varLabel];
     }),
     [],
     ['II.1. TỔNG HỢP KIẾN NGHỊ TỪ NHẬT KÝ GIÁM SÁT'],
