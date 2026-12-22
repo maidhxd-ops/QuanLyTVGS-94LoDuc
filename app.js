@@ -1985,7 +1985,7 @@ function renderDocsView() {
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" id="docsDirectorySection">
       <div class="card-header">
         <h4 class="card-title">III. Danh mục Công văn & Nhận hồ sơ TVGS (${formatDateVN(reportFromDate)} → ${formatDateVN(reportToDate)})</h4>
       </div>
@@ -2463,11 +2463,20 @@ function submitDocForm(e, editId) {
       saveAppData(appData);
       closeModal();
       showToast(`Đã cập nhật công văn "${existing.number}"!`);
-      renderCurrentView();
+      if (viewFilters.docsDirection !== 'all' && viewFilters.docsDirection !== existing.direction) {
+        viewFilters.docsDirection = 'all';
+      }
+      if (currentView !== 'docs') switchView('docs');
+      else renderCurrentView();
+      setTimeout(() => {
+        const el = document.getElementById('docsDirectorySection');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
     } else {
+      const savedDir = fd.get('direction');
       appData.documents.unshift({
         id: `CV-2026-${Date.now().toString().slice(-5)}`,
-        direction: fd.get('direction'),
+        direction: savedDir,
         number: fd.get('number'),
         date: fd.get('date'),
         createdAt: new Date().toISOString(),
@@ -2483,8 +2492,16 @@ function submitDocForm(e, editId) {
       });
       saveAppData(appData);
       closeModal();
-      showToast(driveMeta ? 'Đã lưu công văn & tải file lên Google Drive!' : 'Đã lưu công văn và file đính kèm!');
-      renderCurrentView();
+      showToast(driveMeta ? 'Đã lưu & tải file lên Google Drive!' : 'Đã lưu công văn / hồ sơ!');
+      if (viewFilters.docsDirection !== 'all' && viewFilters.docsDirection !== savedDir) {
+        viewFilters.docsDirection = 'all';
+      }
+      if (currentView !== 'docs') switchView('docs');
+      else renderCurrentView();
+      setTimeout(() => {
+        const el = document.getElementById('docsDirectorySection');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
     }
   };
   if (file) {
