@@ -210,6 +210,15 @@ function formatDateVN(isoStr) {
   return `${parts[2]}/${parts[1]}/${parts[0]}`;
 }
 
+function formatDateTimeVN(isoStr) {
+  if (!isoStr) return '';
+  const dt = new Date(isoStr);
+  if (isNaN(dt.getTime())) return '';
+  const hh = String(dt.getHours()).padStart(2, '0');
+  const mm = String(dt.getMinutes()).padStart(2, '0');
+  return `${hh}:${mm} • ${formatDateVN(toLocalISO(dt))}`;
+}
+
 function showToast(msg) {
   const container = document.getElementById('toastContainer');
   const el = document.createElement('div');
@@ -578,7 +587,12 @@ function renderDiaryView() {
               `;
             })()}
             <div class="item-actions">
-              <span style="font-size:12px;color:#94a3b8;">Lưu trữ nội bộ đoàn TVGS</span>
+              <span style="font-size:12px;color:#64748b;">
+                ${(d.updatedAt || d.createdAt)
+                  ? `🕒 Cập nhật cuối: <strong>${formatDateTimeVN(d.updatedAt || d.createdAt)}</strong>${d.updatedBy ? ` (${escapeHtml(d.updatedBy)})` : ''}`
+                  : `Ngày ${formatDateVN(d.date)} • Lưu trữ nội bộ đoàn TVGS`
+                }
+              </span>
               <div style="display:flex;gap:8px;">
                 <button class="btn btn-xs btn-outline" onclick="openDiaryModal('${d.id}')">✏️ Sửa nhật ký</button>
               </div>
@@ -942,6 +956,8 @@ function submitDiaryForm(e, editId) {
         equipment: ''
       },
       attachments: finalAttachments,
+      updatedAt: new Date().toISOString(),
+      updatedBy: getCurrentRole().name,
       image: '',
       attachmentName: '',
       attachmentData: ''
