@@ -16,6 +16,7 @@ const viewFilters = {
   docsDirection: 'all',
   reportFromDate: '',
   reportToDate: '',
+  reportAllWeeks: false,
   scheduleContractor: 'all',
   scheduleStatus: 'all'
 };
@@ -225,6 +226,7 @@ function isItemInTuesday17hRange(item, fromDate, toDate) {
 }
 
 function shiftReportWeek(deltaDays) {
+  viewFilters.reportAllWeeks = false;
   const def = getTuesdayReportRange();
   const curFrom = viewFilters.reportFromDate || def.from;
   const curTo = viewFilters.reportToDate || def.to;
@@ -242,9 +244,15 @@ function shiftReportWeek(deltaDays) {
 }
 
 function resetReportToCurrentTuesdayWeek() {
+  viewFilters.reportAllWeeks = false;
   const def = getTuesdayReportRange();
   viewFilters.reportFromDate = def.from;
   viewFilters.reportToDate = def.to;
+  renderCurrentView();
+}
+
+function showReportAllWeeks() {
+  viewFilters.reportAllWeeks = true;
   renderCurrentView();
 }
 
@@ -1964,16 +1972,20 @@ function renderDocsView() {
   const defaultRange = getTuesdayReportRange();
   const reportFromDate = viewFilters.reportFromDate || defaultRange.from;
   const reportToDate = viewFilters.reportToDate || defaultRange.to;
+  const isAllWeeks = !!viewFilters.reportAllWeeks;
+  const matchReportPeriod = (item) => isAllWeeks ? true : isItemInTuesday17hRange(item, reportFromDate, reportToDate);
+  const periodTitleText = isAllWeeks ? 'Tất cả các tuần' : `${formatDateVN(reportFromDate)} → ${formatDateVN(reportToDate)}`;
+
   const filteredDocs = appData.documents.filter(d =>
     (viewFilters.docsDirection === 'all' || d.direction === viewFilters.docsDirection) &&
-    isItemInTuesday17hRange(d, reportFromDate, reportToDate)
+    matchReportPeriod(d)
   );
   const activeDocs = filteredDocs.filter(d => d.status !== 'Đã hoàn thành').length;
   const presentStaff = appData.staff.filter(s => s.attendance === 'Có mặt' || s.attendance === 'Đi hiện trường').length;
   const volumes = appData.contractVolumes || [];
 
-  // Lọc nhật ký trong kỳ báo cáo (17h Thứ 3 -> 17h Thứ 3 tuần sau)
-  const diariesUpToDate = appData.diaries.filter(d => isItemInTuesday17hRange(d, reportFromDate, reportToDate));
+  // Lọc nhật ký trong kỳ báo cáo (17h Thứ 3 -> 17h Thứ 3 tuần sau, hoặc Tất cả các tuần)
+  const diariesUpToDate = appData.diaries.filter(d => matchReportPeriod(d));
   const diaryRecItems = diariesUpToDate
     .map(d => {
       const recText = getDiaryRecommendationText(d);
@@ -1984,7 +1996,7 @@ function renderDocsView() {
       return combined ? { date: d.date, timeIso: d.updatedAt || d.createdAt || '', author: d.author, text: combined } : null;
     })
     .filter(Boolean);
-  const generalRecs = (appData.generalRecommendations || []).filter(r => isItemInTuesday17hRange(r, reportFromDate, reportToDate));
+  const generalRecs = (appData.generalRecommendations || []).filter(r => matchReportPeriod(r));
   const totalRecCount = diaryRecItems.length + generalRecs.length;
 
   return `
@@ -1992,18 +2004,23 @@ function renderDocsView() {
       <div class="card-header report-top-header" style="margin-bottom:10px;align-items:flex-start;">
         <div>
           <h3 class="card-title">BÁO CÁO TUẦN TVGS — ${escapeHtml(appData.project.name)}</h3>
-          <p style="font-size:12px;color:#64748b;">Kỳ (17h T3 → 17h T3): <strong>17h ${formatDateVN(reportFromDate)}</strong> → <strong>17h ${formatDateVN(reportToDate)}</strong></p>
+          <p style="font-size:12px;color:#64748b;">
+            ${isAllWeeks
+              ? 'Kỳ báo cáo: <strong>Toàn bộ tất cả các tuần</strong>'
+              : `Kỳ (17h T3 → 17h T3): <strong>17h ${formatDateVN(reportFromDate)}</strong> → <strong>17h ${formatDateVN(reportToDate)}</strong>`
+            }
+          </p>
         </div>
         <div class="report-controls no-print">
           <div class="report-date-row">
-            <input class="input" type="date" value="${reportFromDate}" onchange="viewFilters.reportFromDate=this.value;renderCurrentView()" />
+            <input class="input" type="date" value="${reportFromDate}" onchange="viewFilters.reportAllWeeks=false;viewFilters.reportFromDate=this.value;renderCurrentView()" />
             <span style="font-size:12px;color:#64748b;font-weight:600;">→</span>
-            <input class="input" type="date" value="${reportToDate}" onchange="viewFilters.reportToDate=this.value;renderCurrentView()" />
+            <input class="input" type="date" value="${reportToDate}" onchange="viewFilters.reportAllWeeks=false;viewFilters.reportToDate=this.value;renderCurrentView()" />
           </div>
           <div class="report-btn-row">
             <button class="btn btn-xs btn-outline" onclick="shiftReportWeek(-7)">◀ Tuần trước</button>
-            <button class="btn btn-xs btn-outline" style="color:var(--primary);border-color:#a7d7c5;" onclick="resetReportToCurrentTuesdayWeek()">Tuần này</button>
-            <button class="btn btn-xs btn-outline" onclick="shiftReportWeek(7)">Tuần sau ▶</button>
+            <button class="btn btn-xs btn-outline" style="${!isAllWeeks && reportFromDate === defaultRange.from ? 'color:var(--primary);border-color:#a7d7c5;background:#edf5f2;' : ''}" onclick="resetReportToCurrentTuesdayWeek()">Tuần này</button>
+            <button class="btn btn-xs btn-outline" style="${isAllWeeks ? 'color:var(--primary);border-color:#a7d7c5;background:#edf5f2;' : ''}" onclick="showReportAllWeeks()">Tất cả các tuần</button>
             <button class="btn btn-xs btn-outline" onclick="exportSummaryCSV()">⬇ Excel</button>
             <button class="btn btn-xs btn-primary" onclick="window.print()">🖨 In / PDF</button>
           </div>
@@ -2033,7 +2050,7 @@ function renderDocsView() {
             </thead>
             <tbody>
               ${volumes.length === 0 ? '<tr><td colspan="8" class="empty-state">Chưa có hạng mục khối lượng hợp đồng.</td></tr>' : volumes.map((v, idx) => {
-                const weekQty = getVolumeWeeklyQty(v, reportFromDate, reportToDate);
+                const weekQty = isAllWeeks ? getVolumeWeeklyQty(v, '2000-01-01', defaultRange.to) : getVolumeWeeklyQty(v, reportFromDate, reportToDate);
                 const pct = v.contractQty > 0 ? Math.min(100, (v.cumulativeQty / v.contractQty) * 100) : 0;
                 const pctText = pct.toFixed(1) + '%';
                 const meta = getVolumeScheduleMeta(v);
@@ -2084,7 +2101,7 @@ function renderDocsView() {
         <!-- Mobile Compact Cards (100% vừa màn hình điện thoại, đủ Ngày HT & Nhanh/Chậm) -->
         <div class="report-vol-mobile">
           ${volumes.length === 0 ? '<div class="empty-state" style="padding:18px 8px;font-size:12.5px;">Chưa có hạng mục khối lượng hợp đồng.</div>' : volumes.map((v, idx) => {
-            const weekQty = getVolumeWeeklyQty(v, reportFromDate, reportToDate);
+            const weekQty = isAllWeeks ? getVolumeWeeklyQty(v, '2000-01-01', defaultRange.to) : getVolumeWeeklyQty(v, reportFromDate, reportToDate);
             const pct = v.contractQty > 0 ? Math.min(100, (v.cumulativeQty / v.contractQty) * 100) : 0;
             const pctText = pct.toFixed(1) + '%';
             const meta = getVolumeScheduleMeta(v);
@@ -2122,7 +2139,7 @@ function renderDocsView() {
       <!-- PHẦN II: TỔNG HỢP KIẾN NGHỊ (2 CỘT: NHẬT KÝ TVGS & KIẾN NGHỊ CHUNG) -->
       <div class="card" style="margin-top:16px;">
         <div class="card-header">
-          <h4 class="card-title">II. Tổng hợp Kiến nghị (${formatDateVN(reportFromDate)} → ${formatDateVN(reportToDate)})</h4>
+          <h4 class="card-title">II. Tổng hợp Kiến nghị (${periodTitleText})</h4>
           <span class="badge badge-warning">${totalRecCount} kiến nghị</span>
         </div>
 
@@ -2190,7 +2207,7 @@ function renderDocsView() {
 
     <div class="card" id="docsDirectorySection">
       <div class="card-header">
-        <h4 class="card-title">III. Danh mục Công văn & Nhận hồ sơ TVGS (${formatDateVN(reportFromDate)} → ${formatDateVN(reportToDate)})</h4>
+        <h4 class="card-title">III. Danh mục Công văn & Nhận hồ sơ TVGS (${periodTitleText})</h4>
       </div>
       <!-- Desktop Table (co gọn vừa khít màn hình, không bị tên file dài đẩy tràn cột) -->
       <div class="table-wrap report-vol-desktop">
@@ -2762,17 +2779,18 @@ function exportSummaryCSV() {
   const defaultRange = getTuesdayReportRange();
   const reportFromDate = viewFilters.reportFromDate || defaultRange.from;
   const reportToDate = viewFilters.reportToDate || defaultRange.to;
+  const isAllWeeks = !!viewFilters.reportAllWeeks;
   const volumes = appData.contractVolumes || [];
-  const diariesInPeriod = appData.diaries.filter(d => isItemInTuesday17hRange(d, reportFromDate, reportToDate));
-  const generalRecs = (appData.generalRecommendations || []).filter(r => isItemInTuesday17hRange(r, reportFromDate, reportToDate));
+  const diariesInPeriod = isAllWeeks ? appData.diaries : appData.diaries.filter(d => isItemInTuesday17hRange(d, reportFromDate, reportToDate));
+  const generalRecs = isAllWeeks ? (appData.generalRecommendations || []) : (appData.generalRecommendations || []).filter(r => isItemInTuesday17hRange(r, reportFromDate, reportToDate));
 
   const rows = [
-    ['BÁO CÁO TUẦN TVGS - DỰ ÁN 94 LÒ ĐÚC', `Kỳ báo cáo: 17h ${formatDateVN(reportFromDate)} đến 17h ${formatDateVN(reportToDate)}`],
+    ['BÁO CÁO TUẦN TVGS - DỰ ÁN 94 LÒ ĐÚC', isAllWeeks ? 'Kỳ báo cáo: Toàn bộ tất cả các tuần' : `Kỳ báo cáo: 17h ${formatDateVN(reportFromDate)} đến 17h ${formatDateVN(reportToDate)}`],
     [],
     ['I. KHỐI LƯỢNG THI CÔNG LŨY KẾ SO VỚI HỢP ĐỒNG'],
     ['STT', 'Hạng mục thi công', 'ĐVT', 'Trong tuần', 'Lũy kế thực hiện', 'Tổng theo Hợp đồng', 'Tỷ lệ hoàn thành (%)', 'Ngày hoàn thành', 'Nhanh/Chậm (ngày)'],
     ...volumes.map((v, idx) => {
-      const weekQty = getVolumeWeeklyQty(v, reportFromDate, reportToDate);
+      const weekQty = isAllWeeks ? getVolumeWeeklyQty(v, '2000-01-01', defaultRange.to) : getVolumeWeeklyQty(v, reportFromDate, reportToDate);
       const pct = v.contractQty > 0 ? ((v.cumulativeQty / v.contractQty) * 100).toFixed(1) + '%' : '0%';
       const meta = getVolumeScheduleMeta(v);
       const varLabel = meta.varianceDays < 0 ? `Chậm ${Math.abs(meta.varianceDays)} ngày` : meta.varianceDays > 0 ? `Nhanh ${meta.varianceDays} ngày` : 'Đúng hạn';
