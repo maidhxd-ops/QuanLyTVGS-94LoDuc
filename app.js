@@ -59,7 +59,35 @@ function getInitials(name) {
   return (parts[parts.length - 2][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
+function syncLoggedInUserFromStaff() {
+  if (!loggedInUser || !loggedInUser.username) return;
+  const uname = loggedInUser.username.toLowerCase();
+  const matched = (appData.staff || []).find(s => (s.username || '').toLowerCase() === uname);
+  if (!matched) return;
+  if ((matched.accountStatus || 'Đang hoạt động') === 'Tạm khóa' && uname !== 'admin.mai') {
+    loggedInUser = null;
+    localStorage.removeItem(AUTH_STORAGE_KEY);
+    showLoginGate(true);
+    showToast('Tài khoản của bạn đã bị Admin tạm khóa.');
+    return;
+  }
+  const latestRole = matched.accountRole || 'TVGS viên';
+  const changed = loggedInUser.accountRole !== latestRole || loggedInUser.name !== matched.name;
+  loggedInUser.name = matched.name;
+  loggedInUser.role = matched.role || latestRole;
+  loggedInUser.accountRole = latestRole;
+  loggedInUser.accountStatus = matched.accountStatus || 'Đang hoạt động';
+  if (changed) {
+    try {
+      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(loggedInUser));
+    } catch (e) {}
+  }
+}
+
 function getCurrentRole() {
+  if (loggedInUser) {
+    syncLoggedInUserFromStaff();
+  }
   if (loggedInUser) {
     const accRole = loggedInUser.accountRole || 'TVGS viên';
     return {
@@ -497,7 +525,7 @@ function renderDashboard() {
         </div>
         <div class="nf-hero-actions">
           <button class="nf-hero-btn-ghost" onclick="switchView('docs')">Xem báo cáo tuần</button>
-          <button class="nf-hero-btn" onclick="openDiaryModal()">📝 Ghi nhật ký giám sát</button>
+          ${hasPermission('create_diary') ? '<button class="nf-hero-btn" onclick="openDiaryModal()">📝 Ghi nhật ký giám sát</button>' : ''}
         </div>
       </div>
     </div>
@@ -3774,7 +3802,11 @@ function initApp() {
   if (typeof initFirebaseSync === 'function') {
     initFirebaseSync((remoteData) => {
       appData = remoteData;
-      renderCurrentView();
+      syncLoggedInUserFromStaff();
+      if (loggedInUser) {
+        renderRoleCard();
+        renderCurrentView();
+      }
     });
   }
 }
