@@ -1989,47 +1989,52 @@ function renderDocsView() {
       <div class="card-header">
         <h4 class="card-title">III. Danh mục Công văn & Nhận hồ sơ TVGS (${formatDateVN(reportFromDate)} → ${formatDateVN(reportToDate)})</h4>
       </div>
-      <!-- Desktop Table -->
+      <!-- Desktop Table (co gọn vừa khít màn hình, không bị tên file dài đẩy tràn cột) -->
       <div class="table-wrap report-vol-desktop">
-        <table>
+        <table style="width:100%;font-size:12.5px;">
           <thead>
             <tr>
-              <th>Phân loại</th>
-              <th>Số hiệu</th>
-              <th>Ngày</th>
-              <th>Trích yếu nội dung</th>
-              <th>Đơn vị gửi / nhận</th>
-              <th>Nguồn / File đính kèm</th>
-              <th>Trạng thái</th>
+              <th style="padding:7px 6px;width:82px;">Phân loại</th>
+              <th style="padding:7px 6px;width:130px;">Số hiệu</th>
+              <th style="padding:7px 6px;width:86px;">Ngày</th>
+              <th style="padding:7px 6px;">Trích yếu nội dung</th>
+              <th style="padding:7px 6px;width:115px;">Đơn vị</th>
+              <th style="padding:7px 6px;width:130px;">File đính kèm</th>
+              <th style="padding:7px 6px;width:126px;">Trạng thái</th>
             </tr>
           </thead>
           <tbody>
-            ${filteredDocs.length === 0 ? '<tr><td colspan="7" class="empty-state">Chưa có công văn hoặc hồ sơ nào trong kỳ báo cáo này.</td></tr>' : filteredDocs.map(d => `
+            ${filteredDocs.length === 0 ? '<tr><td colspan="7" class="empty-state">Chưa có công văn hoặc hồ sơ nào trong kỳ báo cáo này.</td></tr>' : filteredDocs.map(d => {
+              const shortFileName = d.attachmentName && d.attachmentName.length > 16
+                ? d.attachmentName.slice(0, 14) + '…'
+                : (d.attachmentName || '');
+              return `
               <tr>
-                <td><span class="badge ${d.direction === 'Đi' ? 'badge-info' : d.direction === 'Nhận hồ sơ' ? 'badge-success' : 'badge-neutral'}">${d.direction === 'Nhận hồ sơ' ? 'Nhận hồ sơ' : 'CV ' + escapeHtml(d.direction)}</span></td>
-                <td><strong>${escapeHtml(d.number)}</strong></td>
-                <td>${formatDateVN(d.date)}</td>
-                <td>${escapeHtml(d.subject)}</td>
-                <td>${escapeHtml(d.partner)}</td>
-                <td>
-                  <span class="badge ${d.source === 'AI (Texo E)' ? 'badge-warning' : 'badge-neutral'}">${escapeHtml(d.source || 'Nhập trực tiếp')}</span>
+                <td style="padding:7px 6px;"><span class="badge ${d.direction === 'Đi' ? 'badge-info' : d.direction === 'Nhận hồ sơ' ? 'badge-success' : 'badge-neutral'}">${d.direction === 'Nhận hồ sơ' ? 'Nhận hồ sơ' : 'CV ' + escapeHtml(d.direction)}</span></td>
+                <td style="padding:7px 6px;"><strong>${escapeHtml(d.number)}</strong></td>
+                <td style="padding:7px 6px;white-space:nowrap;">${formatDateVN(d.date)}</td>
+                <td style="padding:7px 6px;">${escapeHtml(d.subject)}</td>
+                <td style="padding:7px 6px;">${escapeHtml(d.partner)}</td>
+                <td style="padding:7px 6px;">
+                  <span class="badge ${d.source === 'Google Drive' ? 'badge-success' : d.source === 'AI (Texo E)' ? 'badge-warning' : 'badge-neutral'}" style="font-size:11px;">${escapeHtml(d.source || 'Nhập trực tiếp')}</span>
                   ${d.attachmentName ? (
                     d.attachmentData
-                      ? `<div style="margin-top:4px;"><button class="btn btn-xs btn-outline" style="color:var(--primary);" onclick="openAttachmentViewer('doc', '${d.id}')">👁 Xem / Tải: ${escapeHtml(d.attachmentName)}</button></div>`
-                      : `<div style="font-size:11.5px;color:#64748b;margin-top:3px;">📎 ${escapeHtml(d.attachmentName)}</div>`
+                      ? `<div style="margin-top:4px;"><button class="btn btn-xs btn-outline" style="color:var(--primary);max-width:124px;overflow:hidden;text-overflow:ellipsis;display:inline-block;" title="Xem / Tải: ${escapeHtml(d.attachmentName)}" onclick="openAttachmentViewer('doc', '${d.id}')">👁 ${escapeHtml(shortFileName)}</button></div>`
+                      : `<div style="font-size:11px;color:#64748b;margin-top:3px;max-width:124px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(d.attachmentName)}">📎 ${escapeHtml(shortFileName)}</div>`
                   ) : ''}
                 </td>
-                <td>
-                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <td style="padding:7px 6px;">
+                  <div style="display:flex;flex-direction:column;align-items:flex-start;gap:4px;">
                     <span class="badge ${d.status === 'Đã hoàn thành' ? 'badge-success' : d.status === 'Chờ phản hồi' ? 'badge-warning' : 'badge-info'}">${escapeHtml(d.status)}</span>
-                    <span class="no-print" style="display:inline-flex;gap:3px;">
+                    <span class="no-print" style="display:inline-flex;gap:4px;align-items:center;">
                       <button type="button" class="btn btn-xs btn-outline" style="padding:2px 6px;font-size:11px;" onclick="openDocModal('${d.id}')" title="Sửa công văn">✏️ Sửa</button>
                       <button type="button" style="border:none;background:none;cursor:pointer;font-size:12px;color:#dc2626;padding:1px 3px;" onclick="deleteDoc('${d.id}')" title="Xóa công văn">🗑</button>
                     </span>
                   </div>
                 </td>
               </tr>
-            `).join('')}
+            `;
+            }).join('')}
           </tbody>
         </table>
       </div>
@@ -2051,8 +2056,8 @@ function renderDocsView() {
               <span class="badge ${d.source === 'AI (Texo E)' ? 'badge-warning' : 'badge-neutral'}" style="font-size:11px;">${escapeHtml(d.source || 'Nhập trực tiếp')}</span>
               ${d.attachmentName ? (
                 d.attachmentData
-                  ? `<button class="btn btn-xs btn-outline" style="color:var(--primary);font-size:12px;padding:3px 8px;" onclick="openAttachmentViewer('doc', '${d.id}')">👁 Xem file: ${escapeHtml(d.attachmentName)}</button>`
-                  : `<span style="font-size:12px;color:#64748b;">📎 ${escapeHtml(d.attachmentName)}</span>`
+                  ? `<button class="btn btn-xs btn-outline" style="color:var(--primary);font-size:12px;padding:3px 8px;max-width:100%;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(d.attachmentName)}" onclick="openAttachmentViewer('doc', '${d.id}')">👁 Xem file (${escapeHtml(d.attachmentName.length > 18 ? d.attachmentName.slice(0, 15) + '…' : d.attachmentName)})</button>`
+                  : `<span style="font-size:12px;color:#64748b;max-width:100%;overflow:hidden;text-overflow:ellipsis;">📎 ${escapeHtml(d.attachmentName.length > 18 ? d.attachmentName.slice(0, 15) + '…' : d.attachmentName)}</span>`
               ) : ''}
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:6px;border-top:1px solid var(--border);">
