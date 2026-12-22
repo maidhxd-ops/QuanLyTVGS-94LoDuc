@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=67" />
+  <link rel="stylesheet" href="styles.css?v=68" />
 </head>
 <body>
   <!-- Login Screen Overlay -->
@@ -83,7 +83,7 @@
         <button class="reset-btn" onclick="openDriveConfigModal()" style="color:var(--primary);border-color:#a7d7c5;background:#edf5f2;font-weight:600;" title="Kết nối Google Drive lưu file/ảnh gốc và sao lưu dữ liệu">
           ☁️ Google Drive & Sao lưu
         </button>
-        <button class="reset-btn" onclick="handleResetDemo()" title="Xóa toàn bộ dữ liệu đã nhập về trạng thái trống">
+        <button id="resetDataBtn" class="reset-btn" style="display:none;" onclick="handleResetDemo()" title="Chỉ Admin chính (admin.mai) mới có quyền đặt lại dữ liệu trống">
           ↺ Đặt lại dữ liệu trống
         </button>
       </div>
@@ -151,7 +151,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script>
-  <script src="data.js?v=67"></script>
-  <script src="app.js?v=67"></script>
+  <script src="data.js?v=68"></script>
+  <script src="app.js?v=68"></script>
 </body>
 </html>

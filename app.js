@@ -251,6 +251,10 @@ function closeModalOnBackdrop(e) {
   if (e.target.id === 'modalOverlay') closeModal();
 }
 
+function isMainAdminUser() {
+  return !!(loggedInUser && (loggedInUser.username || '').toLowerCase() === 'admin.mai');
+}
+
 function renderRoleCard() {
   const role = getCurrentRole();
   const switcher = document.getElementById('roleSwitcher');
@@ -262,6 +266,10 @@ function renderRoleCard() {
       <div class="role-user-title">${escapeHtml(role.title)}</div>
     </div>
   `;
+  const resetBtn = document.getElementById('resetDataBtn');
+  if (resetBtn) {
+    resetBtn.style.display = isMainAdminUser() ? '' : 'none';
+  }
 }
 
 function updateBadges() {
@@ -3576,8 +3584,42 @@ async function backupAllDataToGoogleDrive() {
 }
 
 function handleResetDemo() {
-  if (!confirm('Đặt lại dữ liệu trống (Nhật ký, Kiến nghị chung, Công văn, Khối lượng)? Tiến độ dự án và danh sách tài khoản (User) vẫn sẽ được GIỮ NGUYÊN.')) return;
+  if (!isMainAdminUser()) {
+    showToast('Chỉ Quản trị viên chính (KS. Nguyễn Văn Mai — admin.mai) mới có quyền đặt lại dữ liệu trống.');
+    return;
+  }
+  openModal('⚠️ Xác nhận đặt lại dữ liệu trống', `
+    <div style="font-size:13.5px;line-height:1.55;color:#334155;">
+      <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:9px;padding:11px 13px;margin-bottom:12px;color:#991b1b;">
+        <strong>Cảnh báo:</strong> Thao tác này sẽ xóa toàn bộ dữ liệu phát sinh trên hệ thống của cả đoàn:
+        <ul style="padding-left:18px;margin-top:6px;">
+          <li>Toàn bộ <strong>Nhật ký giám sát</strong></li>
+          <li>Toàn bộ <strong>Kiến nghị chung</strong> & <strong>Công văn / Hồ sơ</strong></li>
+          <li>Bảng <strong>Khối lượng thi công thực tế</strong></li>
+        </ul>
+      </div>
+      <div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:9px;padding:9px 12px;margin-bottom:12px;color:#065f46;font-size:12.5px;">
+        ✅ <strong>Vẫn được giữ nguyên:</strong> Tiến độ dự án, kết nối Google Drive và toàn bộ danh sách tài khoản (User).
+      </div>
+      <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;font-size:13px;font-weight:600;color:#111827;">
+        <input type="checkbox" id="confirmResetCheckbox" style="margin-top:3px;" onchange="const b=document.getElementById('confirmResetExecBtn');if(b)b.disabled=!this.checked;" />
+        <span>Tôi (KS. Nguyễn Văn Mai) đã kiểm tra kỹ và chắc chắn muốn đặt lại dữ liệu trống.</span>
+      </label>
+    </div>
+    <div class="form-actions">
+      <button type="button" class="btn btn-outline" onclick="closeModal()">Hủy bỏ</button>
+      <button type="button" id="confirmResetExecBtn" class="btn btn-danger-outline" style="background:#dc2626;color:#ffffff;border-color:#dc2626;" disabled onclick="confirmExecuteResetData()">Xác nhận đặt lại</button>
+    </div>
+  `);
+}
+
+function confirmExecuteResetData() {
+  if (!isMainAdminUser()) return;
+  const chk = document.getElementById('confirmResetCheckbox');
+  if (!chk || !chk.checked) return;
+  if (!confirm('Xác nhận lần cuối: Bạn thực sự muốn đặt lại dữ liệu trống?')) return;
   appData = resetAppData(appData);
+  closeModal();
   showToast('Đã đặt lại dữ liệu trống (giữ nguyên Tiến độ dự án và các tài khoản User).');
   renderCurrentView();
 }
