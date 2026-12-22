@@ -156,12 +156,27 @@ function todayISO() {
 function getTuesdayReportRange(refDate = new Date()) {
   const base = new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate());
   const dayOfWeek = base.getDay(); // 0=CN, 1=T2, 2=T3, ..., 6=T7
-  const diffToTuesday = (dayOfWeek - 2 + 7) % 7;
+  // 1 tuần báo cáo tính từ 17h00 Thứ 3 tuần này đến 17h00 Thứ 3 tuần sau
+  const rawDiff = (dayOfWeek - 2 + 7) % 7;
+  const diffToTuesday = (rawDiff === 0 && refDate.getHours() < 17) ? 7 : rawDiff;
   const start = new Date(base);
   start.setDate(base.getDate() - diffToTuesday);
   const end = new Date(start);
   end.setDate(start.getDate() + 7);
   return { from: toLocalISO(start), to: toLocalISO(end) };
+}
+
+function isItemInTuesday17hRange(item, fromDate, toDate) {
+  const dateStr = item && item.date ? item.date : '';
+  if (!dateStr || dateStr < fromDate || dateStr > toDate) return false;
+  if (item.createdAt) {
+    const dt = new Date(item.createdAt);
+    if (!isNaN(dt.getTime()) && toLocalISO(dt) === dateStr) {
+      if (dateStr === fromDate && dt.getHours() < 17) return false;
+      if (dateStr === toDate && dt.getHours() >= 17) return false;
+    }
+  }
+  return true;
 }
 
 function shiftReportWeek(deltaDays) {
@@ -942,6 +957,7 @@ function submitDiaryForm(e, editId) {
       const newItem = {
         id: `NK-${dateVal.replace(/-/g, '')}-${String(appData.diaries.length + 1).padStart(2, '0')}`,
         author: getCurrentRole().name,
+        createdAt: new Date().toISOString(),
         ...updatedFields
       };
       appData.diaries.unshift(newItem);
@@ -1746,20 +1762,16 @@ function renderDocsView() {
   const defaultRange = getTuesdayReportRange();
   const reportFromDate = viewFilters.reportFromDate || defaultRange.from;
   const reportToDate = viewFilters.reportToDate || defaultRange.to;
-  const isInReportRange = (dateStr) => {
-    if (!dateStr) return false;
-    return dateStr >= reportFromDate && dateStr <= reportToDate;
-  };
   const filteredDocs = appData.documents.filter(d =>
     (viewFilters.docsDirection === 'all' || d.direction === viewFilters.docsDirection) &&
-    isInReportRange(d.date)
+    isItemInTuesday17hRange(d, reportFromDate, reportToDate)
   );
   const activeDocs = filteredDocs.filter(d => d.status !== 'Đã hoàn thành').length;
   const presentStaff = appData.staff.filter(s => s.attendance === 'Có mặt' || s.attendance === 'Đi hiện trường').length;
   const volumes = appData.contractVolumes || [];
 
-  // Lọc nhật ký trong kỳ báo cáo (Thứ Ba tuần này -> Thứ Ba tuần sau)
-  const diariesUpToDate = appData.diaries.filter(d => isInReportRange(d.date));
+  // Lọc nhật ký trong kỳ báo cáo (17h Thứ 3 -> 17h Thứ 3 tuần sau)
+  const diariesUpToDate = appData.diaries.filter(d => isItemInTuesday17hRange(d, reportFromDate, reportToDate));
   const diaryRecItems = diariesUpToDate
     .map(d => {
       const recText = getDiaryRecommendationText(d);
@@ -1770,7 +1782,7 @@ function renderDocsView() {
       return combined ? { date: d.date, author: d.author, text: combined } : null;
     })
     .filter(Boolean);
-  const generalRecs = (appData.generalRecommendations || []).filter(r => isInReportRange(r.date));
+  const generalRecs = (appData.generalRecommendations || []).filter(r => isItemInTuesday17hRange(r, reportFromDate, reportToDate));
   const totalRecCount = diaryRecItems.length + generalRecs.length;
 
   return `
@@ -1778,7 +1790,7 @@ function renderDocsView() {
       <div class="card-header report-top-header" style="margin-bottom:10px;align-items:flex-start;">
         <div>
           <h3 class="card-title">BÁO CÁO TUẦN TVGS — ${escapeHtml(appData.project.name)}</h3>
-          <p style="font-size:12px;color:#64748b;">Kỳ (T3 → T3): <strong>${formatDateVN(reportFromDate)}</strong> → <strong>${formatDateVN(reportToDate)}</strong></p>
+          <p style="font-size:12px;color:#64748b;">Kỳ (17h T3 → 17h T3): <strong>17h ${formatDateVN(reportFromDate)}</strong> → <strong>17h ${formatDateVN(reportToDate)}</strong></p>
         </div>
         <div class="report-controls no-print">
           <div class="report-date-row">
@@ -2109,6 +2121,7 @@ function submitGeneralRecForm(e, editId) {
     appData.generalRecommendations.unshift({
       id: `KNC-${Date.now().toString().slice(-6)}`,
       date: fd.get('date') || todayISO(),
+      createdAt: new Date().toISOString(),
       topic: fd.get('topic') || 'Chung',
       content: (fd.get('content') || '').trim(),
       author: getCurrentRole().name
@@ -2452,6 +2465,7 @@ function submitDocForm(e, editId) {
         direction: fd.get('direction'),
         number: fd.get('number'),
         date: fd.get('date'),
+        createdAt: new Date().toISOString(),
         subject: fd.get('subject'),
         partner: fd.get('partner'),
         status: fd.get('status'),
@@ -2489,11 +2503,11 @@ function exportSummaryCSV() {
   const reportFromDate = viewFilters.reportFromDate || defaultRange.from;
   const reportToDate = viewFilters.reportToDate || defaultRange.to;
   const volumes = appData.contractVolumes || [];
-  const diariesInPeriod = appData.diaries.filter(d => d.date && d.date >= reportFromDate && d.date <= reportToDate);
-  const generalRecs = (appData.generalRecommendations || []).filter(r => r.date && r.date >= reportFromDate && r.date <= reportToDate);
+  const diariesInPeriod = appData.diaries.filter(d => isItemInTuesday17hRange(d, reportFromDate, reportToDate));
+  const generalRecs = (appData.generalRecommendations || []).filter(r => isItemInTuesday17hRange(r, reportFromDate, reportToDate));
 
   const rows = [
-    ['BÁO CÁO TUẦN TVGS - DỰ ÁN 94 LÒ ĐÚC', `Kỳ báo cáo: ${formatDateVN(reportFromDate)} đến ${formatDateVN(reportToDate)}`],
+    ['BÁO CÁO TUẦN TVGS - DỰ ÁN 94 LÒ ĐÚC', `Kỳ báo cáo: 17h ${formatDateVN(reportFromDate)} đến 17h ${formatDateVN(reportToDate)}`],
     [],
     ['I. KHỐI LƯỢNG THI CÔNG LŨY KẾ SO VỚI HỢP ĐỒNG'],
     ['STT', 'Hạng mục thi công', 'ĐVT', 'Thực hiện mới nhất', 'Lũy kế thực hiện', 'Tổng theo Hợp đồng', 'Tỷ lệ hoàn thành (%)', 'Ngày hoàn thành', 'Nhanh/Chậm (ngày)'],
