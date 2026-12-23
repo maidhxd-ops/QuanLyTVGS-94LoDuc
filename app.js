@@ -14,6 +14,7 @@ const viewFilters = {
   ncrSeverity: 'all',
   qaTab: 'rfi',
   docsDirection: 'all',
+  docsPeriod: 'current_week',
   reportFromDate: '',
   reportToDate: '',
   reportAllWeeks: false,
@@ -1986,9 +1987,24 @@ function renderDocsView() {
   const matchReportPeriod = (item) => isAllWeeks ? true : isItemInTuesday17hRange(item, reportFromDate, reportToDate);
   const periodTitleText = isAllWeeks ? 'Tất cả các tuần' : `${formatDateVN(reportFromDate)} → ${formatDateVN(reportToDate)}`;
 
+  const prevStart = new Date(defaultRange.from + 'T12:00:00');
+  prevStart.setDate(prevStart.getDate() - 7);
+  const prevRange = { from: toLocalISO(prevStart), to: defaultRange.from };
+  const docsPeriod = viewFilters.docsPeriod || 'current_week';
+  const matchDocsPeriod = (item) => {
+    if (docsPeriod === 'all') return true;
+    if (docsPeriod === 'prev_week') return isItemInTuesday17hRange(item, prevRange.from, prevRange.to);
+    return isItemInTuesday17hRange(item, defaultRange.from, defaultRange.to);
+  };
+  const docsPeriodTitle = docsPeriod === 'all'
+    ? 'Tất cả các tuần'
+    : docsPeriod === 'prev_week'
+      ? `Tuần trước: 17h ${formatDateVN(prevRange.from)} → 17h ${formatDateVN(prevRange.to)}`
+      : `Tuần này: 17h ${formatDateVN(defaultRange.from)} → 17h ${formatDateVN(defaultRange.to)}`;
+
   const filteredDocs = appData.documents.filter(d =>
     (viewFilters.docsDirection === 'all' || d.direction === viewFilters.docsDirection) &&
-    matchReportPeriod(d)
+    matchDocsPeriod(d)
   );
   const activeDocs = filteredDocs.filter(d => d.status !== 'Đã hoàn thành').length;
   const presentStaff = appData.staff.filter(s => s.attendance === 'Có mặt' || s.attendance === 'Đi hiện trường').length;
@@ -2219,7 +2235,15 @@ function renderDocsView() {
 
     <div class="card" id="docsDirectorySection">
       <div class="card-header">
-        <h4 class="card-title">III. Danh mục Công văn & Nhận hồ sơ TVGS (${periodTitleText})</h4>
+        <div>
+          <h4 class="card-title">III. Danh mục Công văn & Nhận hồ sơ TVGS</h4>
+          <p style="font-size:12px;color:#64748b;margin-top:2px;">${docsPeriodTitle}</p>
+        </div>
+        <div class="tab-pills no-print">
+          <button class="tab-pill ${docsPeriod === 'current_week' ? 'active' : ''}" onclick="viewFilters.docsPeriod='current_week';renderCurrentView()">Tuần này</button>
+          <button class="tab-pill ${docsPeriod === 'prev_week' ? 'active' : ''}" onclick="viewFilters.docsPeriod='prev_week';renderCurrentView()">Tuần trước</button>
+          <button class="tab-pill ${docsPeriod === 'all' ? 'active' : ''}" onclick="viewFilters.docsPeriod='all';renderCurrentView()">Tất cả</button>
+        </div>
       </div>
       <!-- Desktop Table (co gọn vừa khít màn hình, không bị tên file dài đẩy tràn cột) -->
       <div class="table-wrap report-vol-desktop">
@@ -2758,6 +2782,9 @@ function submitDocForm(e, editId) {
       showToast(driveMeta ? 'Đã lưu & tải file lên Google Drive!' : 'Đã lưu công văn / hồ sơ!');
       if (viewFilters.docsDirection !== 'all' && viewFilters.docsDirection !== savedDir) {
         viewFilters.docsDirection = 'all';
+      }
+      if (viewFilters.docsPeriod === 'prev_week') {
+        viewFilters.docsPeriod = 'current_week';
       }
       if (currentView !== 'docs') switchView('docs');
       else renderCurrentView();
