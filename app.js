@@ -13,7 +13,7 @@ const viewFilters = {
   ncrStatus: 'all',
   ncrSeverity: 'all',
   qaTab: 'rfi',
-  docsDirection: 'Đi',
+  docsDirection: 'all',
   docsPeriod: 'current_week',
   reportFromDate: '',
   reportToDate: '',
@@ -376,6 +376,9 @@ function updateBadges() {
 
 function switchView(viewName) {
   currentView = VALID_VIEWS.includes(viewName) ? viewName : 'dashboard';
+  if (currentView === 'docs') {
+    viewFilters.docsDirection = 'all';
+  }
   localStorage.setItem('tvgs_94loduc_view', currentView);
   document.querySelectorAll('.nav-item, .mobile-nav-item').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.view === currentView);
@@ -2002,11 +2005,8 @@ function renderDocsView() {
       ? `Tuần trước: 17h ${formatDateVN(prevRange.from)} → 17h ${formatDateVN(prevRange.to)}`
       : `Tuần này: 17h ${formatDateVN(defaultRange.from)} → 17h ${formatDateVN(defaultRange.to)}`;
 
-  if (!['Đi', 'Đến', 'Nhận hồ sơ'].includes(viewFilters.docsDirection)) {
-    viewFilters.docsDirection = 'Đi';
-  }
   const filteredDocs = appData.documents.filter(d =>
-    d.direction === viewFilters.docsDirection &&
+    (viewFilters.docsDirection === 'all' || d.direction === viewFilters.docsDirection) &&
     matchDocsPeriod(d)
   );
   const activeDocs = filteredDocs.filter(d => d.status !== 'Đã hoàn thành').length;
@@ -2226,9 +2226,9 @@ function renderDocsView() {
     <!-- PHẦN III: CÔNG VĂN ĐI / ĐẾN & NHẬN HỒ SƠ -->
     <div class="toolbar no-print">
       <div class="tab-pills">
-        <button class="tab-pill ${viewFilters.docsDirection === 'Đi' ? 'active' : ''}" onclick="viewFilters.docsDirection='Đi';renderCurrentView()">Công văn Đi</button>
-        <button class="tab-pill ${viewFilters.docsDirection === 'Đến' ? 'active' : ''}" onclick="viewFilters.docsDirection='Đến';renderCurrentView()">Công văn Đến</button>
-        <button class="tab-pill ${viewFilters.docsDirection === 'Nhận hồ sơ' ? 'active' : ''}" onclick="viewFilters.docsDirection='Nhận hồ sơ';renderCurrentView()">Nhận hồ sơ</button>
+        <button class="tab-pill ${viewFilters.docsDirection === 'Đi' ? 'active' : ''}" title="Bấm để lọc Công văn Đi, bấm lại để hiện tất cả" onclick="viewFilters.docsDirection=(viewFilters.docsDirection==='Đi'?'all':'Đi');renderCurrentView()">Công văn Đi</button>
+        <button class="tab-pill ${viewFilters.docsDirection === 'Đến' ? 'active' : ''}" title="Bấm để lọc Công văn Đến, bấm lại để hiện tất cả" onclick="viewFilters.docsDirection=(viewFilters.docsDirection==='Đến'?'all':'Đến');renderCurrentView()">Công văn Đến</button>
+        <button class="tab-pill ${viewFilters.docsDirection === 'Nhận hồ sơ' ? 'active' : ''}" title="Bấm để lọc Nhận hồ sơ, bấm lại để hiện tất cả" onclick="viewFilters.docsDirection=(viewFilters.docsDirection==='Nhận hồ sơ'?'all':'Nhận hồ sơ');renderCurrentView()">Nhận hồ sơ</button>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button class="btn btn-primary" onclick="openDocModal()">+ Nhập / Upload công văn & hồ sơ</button>
@@ -2751,7 +2751,7 @@ function submitDocForm(e, editId) {
       saveAppData(appData);
       closeModal();
       showToast(`Đã cập nhật công văn "${existing.number}"!`);
-      viewFilters.docsDirection = existing.direction;
+      viewFilters.docsDirection = 'all';
       if (currentView !== 'docs') switchView('docs');
       else renderCurrentView();
       setTimeout(() => {
@@ -2780,7 +2780,7 @@ function submitDocForm(e, editId) {
       saveAppData(appData);
       closeModal();
       showToast(driveMeta ? 'Đã lưu & tải file lên Google Drive!' : 'Đã lưu công văn / hồ sơ!');
-      viewFilters.docsDirection = savedDir;
+      viewFilters.docsDirection = 'all';
       if (viewFilters.docsPeriod === 'prev_week') {
         viewFilters.docsPeriod = 'current_week';
       }
