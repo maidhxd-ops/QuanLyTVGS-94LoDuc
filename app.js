@@ -546,7 +546,7 @@ function renderDashboard() {
                 const varBadge = renderVolumeVarianceBadge(meta.varianceDays, true);
                 return `
                   <div onclick="switchView('docs')" title="Tuần / Lũy kế / Tổng HĐ — Bấm để xem chi tiết trong Báo cáo" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.08);">
-                    <strong style="color:#ffffff;"><span style="color:#a7d7c5;margin-right:4px;">${idx + 1}.</span>${escapeHtml(v.name)}</strong>
+                    <strong style="color:#ffffff;"><span style="color:#a7d7c5;margin-right:4px;">${idx + 1}.</span>${escapeHtml(v.name)} <span style="font-weight:400;font-size:11.5px;color:#a7d7c5;">(KL thi công trong tuần/KL lũy kế/Tổng KL theo HSTK&HĐ)</span></strong>
                     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                       <span style="color:#d1e7df;font-weight:600;">
                         <span style="color:#fde68a;" title="Trong tuần">${weekQty.toLocaleString('vi-VN')}</span>/${cum.toLocaleString('vi-VN')}${total > 0 ? '/' + total.toLocaleString('vi-VN') : ''} ${escapeHtml(v.unit || '')}${pctText ? ` (${pctText})` : ''}
